@@ -17,6 +17,7 @@ ElectoralDrift US is a county-level US presidential election analytics project. 
 | Elections | NC absentee (NCSBE) | batch (S3 files) | Model 2 target: daily returns by registration party and ballot type | `batch_nc_absentee.py` |
 | Weather | Open-Meteo Historical | batch (REST API) | historical weather (training) | `batch_open_meteo.py` |
 | Weather | NOAA NWS alerts | stream (REST every 60 s) | weather map overlay | `stream_nws_alerts.py` |
+| Weather (NC) | NOAA NWS alerts history – IEM VTEC archive (from Nov 2005) + NWS zone–county file | batch (REST CSV, no key) | Model 2 alert features per county and day (elections 2016/2020/2022/2024) | `batch_nws_history.py` |
 | Roads (NC) | US Accidents (Kaggle, Feb 2016 – Mar 2023) | batch (manual download, large CSV) | Model 2 feature: accidents per county and day (history, elections 2016/2020/2022) | `batch_us_accidents.py` |
 | Roads (NC) | DriveNC events API (NCDOT) | stream (REST every 60 s, key) | Model 2 feature (live): accidents per county and day + road-event map overlay | `stream_drivenc_events.py` |
 | Roads (NC) | NCDOT Hurricane Helene closure list (PDF) | batch (file) | case study: road closures per county and day in 2024 (not a model feature) | `batch_ncdot_helene.py` |
@@ -61,6 +62,13 @@ https://www.ncdot.gov/TIMS/Helene%20Closures%20for%20Citizen%20Info.pdf as
 from https://www.drivenc.gov (env var `DRIVENC_API_KEY`); the API allows 10 calls per 60 s.
 `python src/acquisition/stream_drivenc_events.py --aggregate` (step `drivenc_daily`) turns all saved
 snapshots into `data/silver/nc_accidents_daily_live.csv`; `accidents_rel` needs 28 days of snapshots.
+
+NWS alert features (flood, wind, winter, tropical, heat, storm, fog flags, counts of warnings, watches
+and advisories) are built by `src/acquisition/alert_features.py` for both layers. History comes from the
+IEM archive (`batch_nws_history.py`, step `nws_history`, which also saves the zone–county file as
+`data/reference/nws_zone_county.csv`); live polls are turned into the same features by
+`python src/acquisition/stream_nws_alerts.py --aggregate` (step `nws_daily`). Alerts are matched by
+their VTEC code, and an alert counts on a day if it is in effect during voting hours (07:00–19:30 ET).
 
 US Accidents requires a Kaggle login, so download it manually from
 https://www.kaggle.com/datasets/sobhanmoosavi/us-accidents and save `archive.zip` (or the extracted
