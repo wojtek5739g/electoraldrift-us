@@ -1,0 +1,215 @@
+{
+  "cv": [
+    {
+      "variant": "A_calendar",
+      "holdout": 2016,
+      "poisson_deviance": 100.79278585245464,
+      "mae": 106.63978152701608,
+      "statewide_total_error_pct": 46.74300062750013,
+      "cal_poisson_deviance": 72.83656873632985,
+      "cal_mae": 82.98133063535354,
+      "cal_daily_mape_pct": 33.66392026749197,
+      "cal_county_total_mape_pct": 9.199698547693524,
+      "deviance_gain_vs_calendar_pct": NaN
+    },
+    {
+      "variant": "A_calendar",
+      "holdout": 2020,
+      "poisson_deviance": 146.02068503673055,
+      "mae": 92.52126280524305,
+      "statewide_total_error_pct": -27.125997726099317,
+      "cal_poisson_deviance": 124.36667048044222,
+      "cal_mae": 102.21373427513404,
+      "cal_daily_mape_pct": 50.675763177098624,
+      "cal_county_total_mape_pct": 10.228911079211326,
+      "deviance_gain_vs_calendar_pct": NaN
+    },
+    {
+      "variant": "A_calendar",
+      "holdout": 2022,
+      "poisson_deviance": 92.37732819722467,
+      "mae": 118.93536094947035,
+      "statewide_total_error_pct": 101.1266794949275,
+      "cal_poisson_deviance": 19.835069526246695,
+      "cal_mae": 30.74295065434213,
+      "cal_daily_mape_pct": 25.352818282722435,
+      "cal_county_total_mape_pct": 10.180843589383615,
+      "deviance_gain_vs_calendar_pct": NaN
+    },
+    {
+      "variant": "A_calendar",
+      "holdout": 2024,
+      "poisson_deviance": 49.59488530006415,
+      "mae": 71.38705083335755,
+      "statewide_total_error_pct": -14.776437791205232,
+      "cal_poisson_deviance": 43.76219969512694,
+      "cal_mae": 64.6102227767499,
+      "cal_daily_mape_pct": 11.889000846030097,
+      "cal_county_total_mape_pct": 6.956471554981178,
+      "deviance_gain_vs_calendar_pct": NaN
+    },
+    {
+      "variant": "B_weather",
+      "holdout": 2016,
+      "poisson_deviance": 85.09978397670321,
+      "mae": 97.07695320675694,
+      "statewide_total_error_pct": 41.79873603923603,
+      "cal_poisson_deviance": 62.196822672166164,
+      "cal_mae": 75.27398434238151,
+      "cal_daily_mape_pct": 31.855828313673996,
+      "cal_county_total_mape_pct": 8.82499752407528,
+      "deviance_gain_vs_calendar_pct": 14.607698095553934
+    },
+    {
+      "variant": "B_weather",
+      "holdout": 2020,
+      "poisson_deviance": 127.62251982337646,
+      "mae": 85.52493602934238,
+      "statewide_total_error_pct": -24.433125498741067,
+      "cal_poisson_deviance": 110.45349582031389,
+      "cal_mae": 92.8929498774242,
+      "cal_daily_mape_pct": 46.88701718774537,
+      "cal_county_total_mape_pct": 7.983735381979565,
+      "deviance_gain_vs_calendar_pct": 11.187221308072491
+    },
+    {
+      "variant": "B_weather",
+      "holdout": 2022,
+      "poisson_deviance": 99.66093702304514,
+      "mae": 120.48123348839279,
+      "statewide_total_error_pct": 101.0600549659621,
+      "cal_poisson_deviance": 27.19642779771796,
+      "cal_mae": 36.185283407416115,
+      "cal_daily_mape_pct": 25.15776981768891,
+      "cal_county_total_mape_pct": 10.207012674804982,
+      "deviance_gain_vs_calendar_pct": -37.11284329873595
+    },
+    {
+      "variant": "B_weather",
+      "holdout": 2024,
+      "poisson_deviance": 43.25930782479668,
+      "mae": 68.42508542454827,
+      "statewide_total_error_pct": -15.575880694636771,
+      "cal_poisson_deviance": 36.73870379341828,
+      "cal_mae": 60.88040973374536,
+      "cal_daily_mape_pct": 9.622436806795289,
+      "cal_county_total_mape_pct": 8.372409170510574,
+      "deviance_gain_vs_calendar_pct": 16.049229587722817
+    },
+    {
+      "variant": "C_accidents",
+      "holdout": 2016,
+      "poisson_deviance": 99.95582316269855,
+      "mae": 104.84940393796971,
+      "statewide_total_error_pct": 40.48102297835925,
+      "cal_poisson_deviance": 78.33239836719744,
+      "cal_mae": 86.4782231902,
+      "cal_daily_mape_pct": 36.310327113064965,
+      "cal_county_total_mape_pct": 7.583476242832689,
+      "deviance_gain_vs_calendar_pct": 0.36879247104109714
+    },
+    {
+      "variant": "C_accidents",
+      "holdout": 2020,
+      "poisson_deviance": 172.45905428742677,
+      "mae": 107.57809168370927,
+      "statewide_total_error_pct": -34.35107743857706,
+      "cal_poisson_deviance": 135.39071243699345,
+      "cal_mae": 113.64177549212272,
+      "cal_daily_mape_pct": 54.3986632320715,
+      "cal_county_total_mape_pct": 9.001475816214295,
+      "deviance_gain_vs_calendar_pct": 10.230370350821886
+    },
+    {
+      "variant": "C_accidents",
+      "holdout": 2022,
+      "poisson_deviance": 89.47091293688068,
+      "mae": 105.46884775530576,
+      "statewide_total_error_pct": 85.42618168842088,
+      "cal_poisson_deviance": 34.50741752074893,
+      "cal_mae": 39.526017453715795,
+      "cal_daily_mape_pct": 22.296108896194657,
+      "cal_county_total_mape_pct": 13.073377731608227,
+      "deviance_gain_vs_calendar_pct": -37.29951936354748
+    }
+  ],
+  "effects": [
+    {
+      "model": "weather (2016-2024)",
+      "feature": "precip_10mm",
+      "coef": -0.027426477084432094,
+      "se": 0.019097861197596825,
+      "irr": 0.972946213766157,
+      "irr_low": 0.9372002692733198,
+      "irr_high": 1.01005555153744,
+      "p_value": 0.15097331278877163,
+      "n_rows": 27583
+    },
+    {
+      "model": "weather (2016-2024)",
+      "feature": "gust_10kmh",
+      "coef": 0.017954502927567666,
+      "se": 0.0060580004142854384,
+      "irr": 1.0181166540088833,
+      "irr_low": 1.0060993478458897,
+      "irr_high": 1.030277500318011,
+      "p_value": 0.003038980971280499,
+      "n_rows": 27583
+    },
+    {
+      "model": "weather (2016-2024)",
+      "feature": "temp_10c",
+      "coef": 0.03228109124462458,
+      "se": 0.010878868050545451,
+      "irr": 1.0328077777303888,
+      "irr_low": 1.0110187742696375,
+      "irr_high": 1.0550663675963534,
+      "p_value": 0.0030040735904684145,
+      "n_rows": 27583
+    },
+    {
+      "model": "weather + accidents (2016-2022)",
+      "feature": "precip_10mm",
+      "coef": -0.02146867588169615,
+      "se": 0.01973111710323174,
+      "irr": 0.9787601357872572,
+      "irr_low": 0.9416311275808278,
+      "irr_high": 1.0173531602204384,
+      "p_value": 0.27656780170660833,
+      "n_rows": 20783
+    },
+    {
+      "model": "weather + accidents (2016-2022)",
+      "feature": "gust_10kmh",
+      "coef": 0.012422196463102188,
+      "se": 0.008290290021480701,
+      "irr": 1.0124996724204047,
+      "irr_low": 0.9961805407818263,
+      "irr_high": 1.029086139192059,
+      "p_value": 0.13402854536863473,
+      "n_rows": 20783
+    },
+    {
+      "model": "weather + accidents (2016-2022)",
+      "feature": "temp_10c",
+      "coef": 0.03144146954145627,
+      "se": 0.015329498923514501,
+      "irr": 1.0319409738496028,
+      "irr_low": 1.0013966260263771,
+      "irr_high": 1.0634169776817448,
+      "p_value": 0.04026270808113531,
+      "n_rows": 20783
+    },
+    {
+      "model": "weather + accidents (2016-2022)",
+      "feature": "accidents_rel_c",
+      "coef": -0.004540808534713178,
+      "se": 0.005448710518301995,
+      "irr": 0.9954694853496147,
+      "irr_low": 0.9848949619104771,
+      "irr_high": 1.0061575442928308,
+      "p_value": 0.4046343658375261,
+      "n_rows": 20783
+    }
+  ]
+}

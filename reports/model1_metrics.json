@@ -1,0 +1,114 @@
+{
+  "results": [
+    {
+      "model": "Uniform swing (baseline)",
+      "scenario": "national swing known",
+      "wmae_rel_swing_pp": 3.382814114560956,
+      "mae_rel_swing_pp": 2.8719988698092225,
+      "mae_margin_pp": 2.8719988698092216,
+      "counties_called_pct": 98.26478149100257,
+      "states_called": 50,
+      "states_total": 50,
+      "state_margin_mae_pp": 2.1089895819930318,
+      "swing_state_ev_correct": 93
+    },
+    {
+      "model": "Uniform swing (baseline)",
+      "scenario": "national swing = 0",
+      "wmae_rel_swing_pp": 3.382814114560956,
+      "mae_rel_swing_pp": 2.8719988698092225,
+      "mae_margin_pp": 3.740246715803598,
+      "counties_called_pct": 97.23650385604114,
+      "states_called": 44,
+      "states_total": 50,
+      "state_margin_mae_pp": 4.3529351347556124,
+      "swing_state_ev_correct": 16
+    },
+    {
+      "model": "Ridge regression",
+      "scenario": "national swing known",
+      "wmae_rel_swing_pp": 3.334984271600124,
+      "mae_rel_swing_pp": 3.1046183977402766,
+      "mae_margin_pp": 3.1046183977402757,
+      "counties_called_pct": 98.4254498714653,
+      "states_called": 50,
+      "states_total": 50,
+      "state_margin_mae_pp": 2.111197444665408,
+      "swing_state_ev_correct": 93
+    },
+    {
+      "model": "Ridge regression",
+      "scenario": "national swing = 0",
+      "wmae_rel_swing_pp": 3.334984271600124,
+      "mae_rel_swing_pp": 3.1046183977402766,
+      "mae_margin_pp": 3.2002571813924976,
+      "counties_called_pct": 97.62210796915167,
+      "states_called": 44,
+      "states_total": 50,
+      "state_margin_mae_pp": 4.322065353243739,
+      "swing_state_ev_correct": 16
+    },
+    {
+      "model": "LightGBM",
+      "scenario": "national swing known",
+      "wmae_rel_swing_pp": 3.2018905535841657,
+      "mae_rel_swing_pp": 2.9987116321564966,
+      "mae_margin_pp": 2.9987116321564957,
+      "counties_called_pct": 98.32904884318766,
+      "states_called": 50,
+      "states_total": 50,
+      "state_margin_mae_pp": 2.0641825270036995,
+      "swing_state_ev_correct": 93
+    },
+    {
+      "model": "LightGBM",
+      "scenario": "national swing = 0",
+      "wmae_rel_swing_pp": 3.2018905535841657,
+      "mae_rel_swing_pp": 2.9987116321564966,
+      "mae_margin_pp": 3.385314449443123,
+      "counties_called_pct": 97.30077120822622,
+      "states_called": 44,
+      "states_total": 50,
+      "state_margin_mae_pp": 4.431141862146326,
+      "swing_state_ev_correct": 16
+    },
+    {
+      "model": "LightGBM, trained 2016+2020 (sensitivity)",
+      "scenario": "national swing known",
+      "wmae_rel_swing_pp": 3.60870221694935,
+      "mae_rel_swing_pp": 3.296062375119243,
+      "mae_margin_pp": 3.2960623751192406,
+      "counties_called_pct": 98.45758354755783,
+      "states_called": 50,
+      "states_total": 50,
+      "state_margin_mae_pp": 2.2831946976649986,
+      "swing_state_ev_correct": 93
+    },
+    {
+      "model": "LightGBM, trained 2016+2020 (sensitivity)",
+      "scenario": "national swing = 0",
+      "wmae_rel_swing_pp": 3.60870221694935,
+      "mae_rel_swing_pp": 3.296062375119243,
+      "mae_margin_pp": 3.078965891242689,
+      "counties_called_pct": 97.7827763496144,
+      "states_called": 44,
+      "states_total": 50,
+      "state_margin_mae_pp": 4.196928851059907,
+      "swing_state_ev_correct": 16
+    }
+  ],
+  "scale_pp_per_sd": {
+    "ridge": 0.011,
+    "lightgbm": 0.01,
+    "final": 0.012
+  },
+  "turnout": {
+    "mae_lgbm_pct": 7.656297351694636,
+    "mae_uniform_pct": 8.097140116346125
+  },
+  "national_swing": {
+    "2016": -0.018271845630855967,
+    "2020": 0.02408332969957589,
+    "2024": -0.049099218099067005
+  }
+}
