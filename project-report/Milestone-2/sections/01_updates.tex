@@ -1,0 +1,64 @@
+\section{Updates to the PM1 Report}
+
+The goal of \textbf{ElectoralDrift US} is unchanged: a county-level nowcast of the US presidential vote
+with a \textbf{270-to-Win Electoral College bar}, an \textbf{interactive choropleth map} and
+\textbf{``What-If'' sliders}. In Milestone~2 we downloaded and profiled the candidate sources from PM1.
+Following this assessment and the instructor's advice to narrow the scope, we kept fewer factors and
+studied them in more depth. Milestone~2 delivers data acquisition, initial transformations and tests;
+model training, the serving database and the dashboard follow in the next milestones.
+
+\subsection{Business Assumptions}
+
+\begin{enumerate}
+\item \textbf{Fewer factors in this milestone:} elections, weather and road traffic stay;
+  \emph{disinformation} (Bluesky, GDELT, PolitiFact LIAR) moves to Milestone~3. Its history is short
+  (GDELT from 2015, Bluesky from 2023), so it is the most expensive factor to model well.
+\item \textbf{Road accidents as the transport factor:} PM1 planned public transport (Amtrak, MBTA). We
+  first replaced it with flight delays, but airports exist in only part of the counties and few voters
+  fly on the days they vote. Majority of voters in the US reach their polling place by road, and accident data
+  cover every county, so the transport factor is now \textbf{road accidents}.
+\item \textbf{Simpler stressors:} the \emph{AI Career Threat Index} and \emph{FHA mortgage
+  denials} are dropped, because their source and licence could not be verified. County unemployment from
+  \textbf{BLS LAUS}, already listed in PM1, is added as an \emph{optional} economic factor.
+\item \textbf{Map layers and sliders} follow the factors: weather, road accidents and (optional)
+  unemployment; the disinformation layer and slider move to Milestone~3.
+\end{enumerate}
+
+\subsection{Technical Assumptions}
+
+\begin{enumerate}
+\item \textbf{Road-accident sources:} history from the \textbf{US Accidents} dataset (2016--2023) and
+  live data from the \textbf{DriveNC} events API of the North Carolina Department of Transportation.
+  Rejected alternatives: Amtrak (no official API, automated access to its archive restricted, fewer
+  covered counties than airports), MBTA (Massachusetts only), BTS/FAA flight data (partial coverage),
+  FHWA TMAS traffic counts (no live data), TomTom and HERE (no history, paid beyond small quotas) and the
+  NCDOT TIMS incident archive (login restricted to US-based accounts).
+\item \textbf{Weather alerts in training, not only live:} NOAA NWS alerts were planned only as a live
+  input and map layer. The NWS API keeps alerts for about seven days, so the history now comes from the
+  \textbf{Iowa Environmental Mesonet (IEM)} archive of NWS watches, warnings and advisories for the same
+  four 47-day windows. Alerts are matched by their VTEC code (hazard type and level) in both layers, so
+  Model~2 is trained and run on the same alert features. The alert features are then joined to the
+  weather and accident data by county and day (Section~\ref{sec:features}).
+\item \textbf{A relative accident feature:} the two road sources count accidents differently, so the
+  model uses accidents relative to each county's own recent baseline, computed by the same code in the
+  batch and the speed layer (Section~\ref{sec:features}).
+\item \textbf{Daily early votes for four elections:} North Carolina's absentee files (one row per mail or
+  early in-person ballot, with return date and party) are collected for 2016, 2020, 2022 and 2024, with
+  weather for the same 47-day windows. It is the only free source we found that shows \textbf{\emph{when}} votes
+  were cast, over many elections.
+\item \textbf{Two models instead of one:} \emph{Model~1} predicts the baseline result of every US county;
+  \emph{Model~2} learns how weather and road accidents change daily early votes in North Carolina, because
+  final results alone are too rough to show these small effects. Model~2 predicts ballots per
+  \emph{party of registration} (Democratic, Republican, unaffiliated and others), because the NC files
+  do not contain the candidate chosen; it therefore describes participation by registration group.
+\item \textbf{Explicit Lambda architecture:} PM1 described a ``hybrid Lambda/Kappa'' flow; we now use a
+  clear Lambda design (Section~\ref{sec:arch}). Our historical sources are static files rather than event
+  logs, so a Kappa design would replay them as a stream without benefit.
+\item \textbf{New serving database:} \textbf{PostgreSQL + PostGIS} for the web application, next to the
+  lakehouse (Parquet + \textbf{Delta Lake}) that keeps the full history.
+\item \textbf{Measured velocity:} one DriveNC poll returns about 670 road events for North Carolina and
+  one NWS poll about 440 alerts for the US, both every 60~s. For the disinformation stream planned for
+  Milestone~3, Bluesky delivered 2,070 messages in a 60-second window on 2026-11-21 (34~msg/s), not
+  50--150~msg/s as assumed in PM1 - it will be measured again over longer windows.
+\item \textbf{Infrastructure (partly implemented):} Redpanda and Spark self-hosted on one virtual machine (OVHcloud), described in \textbf{Terraform} so that it can be created and removed in one step.
+\end{enumerate}

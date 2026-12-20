@@ -1,0 +1,151 @@
+\section{Description of Data Sets}
+
+\subsection{Sources and Data Sets}
+
+The system uses \textbf{7 data sources}, \textbf{3 reference sources} and \textbf{1 optional source}
+(Table~\ref{tab:sources}). Each dynamic factor (weather, road accidents) has historical sources for
+training and live sources: NWS alerts and DriveNC road events are polled every 60~s, and the Open-Meteo
+forecast will be fetched every 2 hours (planned). This refresh rate is provisional: we will further
+investigate the weather data sets and the capabilities of the weather APIs (update frequency of the
+forecasts, call limits) to decide on the best approach for live weather. For weather alerts the historical and the live source
+describe the same NWS products. All sources are joined on the 5-digit \textbf{County FIPS}
+code. Counts come from the samples downloaded and profiled with the scripts in \code{src/acquisition/};
+the full column-level profile is in \code{reports/data_profile.md}.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\begin{tabularx}{\textwidth}{|P{2.15cm}|P{2.45cm}|P{1.7cm}|P{2.5cm}|P{1.5cm}|L|}
+\hline
+\thead \textbf{Domain} & \textbf{Source / Dataset} & \textbf{Mode \& Format} & \textbf{Records \& Frequency} &
+\textbf{Period} & \textbf{Key Attributes \& Role} \\
+\hline
+\textbf{Election Results} & \textbf{MEDSL} County Presidential Returns & Batch (CSV) & 94,151 rows; every 4 years & 2000--2024 & Votes per county, candidate, mode; \emph{Model~1 target and baseline} \\
+\hline
+\textbf{Early Votes} & \textbf{NC absentee files} (NCSBE) & Batch (CSV in ZIP) & 2.3--5.1M ballots per election; daily during voting & 2016, 2020, 2022, 2024 & Return date, county, registration party, ballot type; \emph{Model~2 target} \\
+\hline
+\textbf{Weather History} & \textbf{Open-Meteo} Historical API & Batch (REST JSON) & 4,700 county-days per election (100 counties $\times$ 47 days); daily & 1940--now & Precipitation, snow, gusts, temperature; \emph{Model~2 features} \\
+\hline
+\textbf{Weather Alerts History} & \textbf{IEM} archive of NWS watches, warnings, advisories & Batch (REST CSV) & 1,185--2,009 alert rows per NC window & Nov 2005 -- now & VTEC hazard and level, office, areas (UGC), start, end; \emph{Model~2 features} \\
+\hline
+\textbf{Weather Live} (planned) & \textbf{Open-Meteo} Forecast API & Stream (REST JSON) & 513 swing-state counties per poll; every 2 hours & Live & Same-day precipitation, snow, gusts, temperature; \emph{live input (same variables as history)} \\
+\hline
+\textbf{Weather Alerts Live} & \textbf{NOAA NWS} alerts & Stream (GeoJSON) & about 440 alerts per poll; every 60 s & Live & VTEC code, areas (UGC), start, end, affected counties; \emph{live input (same features as history), map layer} \\
+\hline
+\textbf{Accidents History} & \textbf{US Accidents} (Kaggle) & Batch (CSV in ZIP) & 7.73M accidents in 49 states, 338,199 in NC; one-off & Feb 2016 -- Mar 2023 & Start time, county, severity 1--4; \emph{Model~2 feature} \\
+\hline
+\textbf{Road Events Live} & \textbf{DriveNC} API (NCDOT) & Stream (REST JSON) & about 670 events per poll, a few of them crashes; every 60 s & Live & Event type and subtype, county, start, full closure; \emph{live input, map layer} \\
+\hline
+\textbf{Demographics} & \textbf{US Census ACS} 5-year & Batch (REST JSON) & 3,220--3,222 counties per year & 2016, 2020, 2024 & Income, education, commuting, unemployment; \emph{reference} \\
+\hline
+\textbf{Geography} & \textbf{Census Gazetteer} & Batch (TXT in ZIP) & 3,222 counties & Current & County centroids and land area; \emph{reference} \\
+\hline
+\textbf{NWS Zones} & \textbf{NWS} zone--county correlation files & Batch (pipe-delimited TXT) & 5,266 zone--county pairs & 2020, 2025 versions & Forecast zone $\rightarrow$ county FIPS; \emph{reference} \\
+\hline
+\textbf{Economy} (optional) & \textbf{BLS LAUS} & Batch (TXT) & 1,416,207 county-months; monthly & 1990--now & Unemployment rate, labour force; \emph{optional Model~1 feature} \\
+\hline
+\end{tabularx}
+\caption{Data sources used in Milestone~2.}
+\label{tab:sources}
+\end{table}
+
+\subsection{Data Quality Assessment}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{|P{2.4cm}|L|}
+\hline
+\thead \textbf{Dataset} & \textbf{Findings from the profiled samples} \\
+\hline
+\textbf{MEDSL} & 0.1\% rows without \code{county_fips}, 0.5\% without \code{party}, 3\% without \code{mode}. Some states report votes only by mode (no TOTAL row), so summing all rows double-counts and filtering to TOTAL drops counties. \\
+\hline
+\textbf{NC absentee} & Accepted ballots: 3,137,239 (2016), 4,615,720 (2020), 2,187,856 (2022), 4,520,768 (2024). Excluded: ballots returned after Election Day (9,969 / 14,539 / 10,694 / 1,173; mostly legitimate military and overseas ballots) and 4 ballots with an invalid date (e.g.\ year 2204). The in-person label changed from \code{ONE-STOP} (2016--2022) to \code{EARLY VOTING} (2024). 2020 is atypical because of the pandemic shift to mail voting. Election Day votes are not in the files; personal columns are dropped after aggregation. \\
+\hline
+\textbf{Open-Meteo} & No missing values in the four windows (18,800 county-days). The highest daily precipitation (192.5 mm in 2016, 181.3 mm in 2024) falls on hurricane days. One centroid per county under-represents large counties. \\
+\hline
+\textbf{US Accidents} & All 338,199 NC records have a valid date and a county matching a FIPS code. Coverage grows strongly over time (6,147 records in the second half of 2016, 72,167 in 2022), so raw counts also reflect data collection; in the 2016 window 60 of 100 counties have no accident. NC data run from 21 June 2016 to 31 March 2023, so the 2024 election is not covered. Mixed time formats; licence CC BY-NC-SA 4.0 (non-commercial). \\
+\hline
+\textbf{DriveNC} & One poll (23 Nov 2026): 673 events, 213 full closures, only 5 crashes, because most events are road works and only crashes that affect traffic are reported. Crashes are identified by the event \emph{subtype}, since the type alone is too broad (\code{accidentsAndIncidents / Active Truck Restrictions}). Severity mixes words and levels 1--4. Every event has a county. \\
+\hline
+\textbf{ACS} & Sentinel value $-666{,}666{,}666$ for missing income (one county in 2020 and in 2024); Puerto Rico included; survey estimates with margins of error. 2012 will be added for the 2000--2012 elections. \\
+\hline
+\textbf{Gazetteer} & Complete. Connecticut changed from 8 counties to 9 planning regions in 2022 (crosswalk needed). \\
+\hline
+\textbf{NOAA NWS} & Live: the same alert repeats in every poll (deduplicated by VTEC event); 0.2\% without \code{onset}; marine zones have no county. History (IEM, NC): 1,848 / 1,667 / 1,185 / 2,009 rows in the 2016 / 2020 / 2022 / 2024 windows, of which 1,537 / 1,496 / 1,131 / 1,624 list a county or zone; 319 of 376 storm and flash-flood warnings issued as polygons are also listed by county, the others have no NC county. Zones are renumbered over time: the 2025 and 2020 zone files map every zone except five coastal zones retired before 2020 (43 rows in 2016). Alerts were in effect during voting hours on 729 / 668 / 395 / 677 of the 4,700 county-days per window, with up to 10 warnings at once (Pender County, 8 Oct 2016, Hurricane Matthew). Tropical alerts mark Matthew (2016), Zeta (2020), Ian (2022) and Helene (2024); no winter or heat alert occurs in any window. \\
+\hline
+\textbf{BLS LAUS} & Monthly data from Jan 1990 to Oct 2026; 22,536 election-feature rows. Model-based estimates, revised yearly; missing values coded as ``-''. \\
+\hline
+\end{tabularx}
+\caption{Data quality per dataset.}
+\label{tab:quality}
+\end{table}
+
+\subsection{Features for Machine Learning}
+\label{sec:features}
+
+\textbf{Model~1} (all US counties) predicts the baseline result; \textbf{Model~2} (North Carolina, daily)
+estimates the effects of weather and road accidents. On the map, the county result is the Model~1 baseline
+plus the Model~2 adjustment for current conditions or slider settings.
+
+\begin{itemize}
+\item \textbf{Dependent features:}
+  \emph{Model~1} -- \code{margin} = (Dem $-$ Rep) / (Dem + Rep) in a county and election, trained as the
+  \code{swing} (change since the previous election), and \code{turnout};
+  \emph{Model~2} -- \code{n_ballots}, accepted early and mail ballots per county, day, registration party
+  (Democratic, Republican, unaffiliated and others) and ballot type.
+\item \textbf{Independent features (Model~1):} previous margin and turnout (MEDSL); share with a bachelor's
+  degree or higher, unemployment rate, public-transit share, log income, median age, log population density
+  (ACS, Gazetteer); optional change of unemployment over the 12 months before the election, combined with
+  the party of the sitting president (BLS LAUS).
+\item \textbf{Independent features (Model~2):} same-day precipitation, snowfall, wind gusts and temperature
+  (Open-Meteo); NWS alert features: numbers of warnings, watches and advisories in effect, the highest
+  alert level, and flags for flood, wind, tropical, storm and fog alerts (winter and heat alerts never
+  occur in the NC windows and are left out); the accident feature below, for all and for severe accidents
+  (severity 3--4); calendar
+  features (days to Election Day, day of week, days since in-person voting opened); the county structure
+  features above.
+\item \textbf{Accident feature:} for county $c$ and day $d$, with $a_{c,d}$ the number of accidents and
+  $\bar a_{c,d}$ the mean daily number in the previous 120 days (current day excluded, at least 28 days
+  required),
+  \[
+    \mathit{accidents\_rel}_{c,d} = \frac{a_{c,d} + 0.5}{\bar a_{c,d} + 0.5}.
+  \]
+  The ratio to each source's own baseline makes the historical (US Accidents) and live (DriveNC) values
+  comparable; 0.5 smooths counties with few accidents. Both layers use one implementation
+  (\code{road_features.py}).
+\item \textbf{Alert features:} an alert counts for a county and day if it is in effect at any time during
+  voting hours (07:00--19:30 Eastern Time). County areas map directly to FIPS, forecast zones through the
+  NWS zone--county file. Alerts are identified by their VTEC code, which is the same in the IEM archive
+  and the live API, and both layers use one implementation (\code{alert_features.py}).
+\item \textbf{Live inputs:} NWS alerts turned into the same alert features; same-day weather from the
+  Open-Meteo forecast (planned producer, every 2 hours because of the call limit); DriveNC crash events
+  aggregated to accidents per county and day (each event once, on its start date in Eastern Time). Slider values replace these inputs
+  in ``what-if'' scenarios.
+\item \textbf{Join check:} for 2016, 2020 and 2022 every NC county-day-party group of the 47-day window
+  matches a weather row and an accident row; for 2024 all 18,555 groups match a weather row and the join
+  keeps all 4,520,768 ballots. The alert table covers all 18,800 county-days of the four windows.
+\end{itemize}
+
+\subsection{Transformations of Raw Data}
+
+\begin{enumerate}
+\item \textbf{Download and log:} every file is stored unchanged and recorded in a manifest (source, URL,
+  size, time, status). \emph{Implemented.}
+\item \textbf{FIPS normalisation:} codes kept as text and padded to 5 digits (ACS: state + county; NWS: last
+  5 digits of the SAME code; NWS areas: county UGC as state FIPS + county number, zone UGC through the
+  zone--county files, newest version first); county names in US Accidents and DriveNC mapped to FIPS
+  through the Gazetteer. \emph{Implemented.}
+\item \textbf{Aggregation:} NC ballots to county $\times$ day $\times$ party $\times$ ballot type, with
+  invalid dates removed and personal columns dropped; accidents to a full county $\times$ day grid (zero
+  when no accident) with baseline and relative feature; NWS alerts to a full county $\times$ day grid of alert features
+  (IEM history and live polls, one event per VTEC code); DriveNC snapshots deduplicated by event ID. A
+  missing required column stops the run. \emph{Implemented.}
+\item \textbf{Cleaning:} ACS sentinels to NULL (\emph{implemented}); Puerto Rico removed, Connecticut
+  crosswalk, MEDSL mode handling and harmonised ballot-type labels (\emph{planned, PySpark}).
+\item \textbf{Joins and panels:} Model~1 panel (county $\times$ election) and Model~2 panel (county
+  $\times$ day $\times$ party $\times$ ballot type) in the Gold layer. \emph{Planned.}
+\item \textbf{Train/test split:} Model~1 trained on 2000--2020 and tested on 2024. Model~2 with the
+  accident feature is evaluated by leave-one-election-out over 2016, 2020 and 2022; a variant without it
+  is tested on 2024, which the accident history does not cover. \emph{Planned.}
+\end{enumerate}

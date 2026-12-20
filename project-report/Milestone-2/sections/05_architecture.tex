@@ -1,0 +1,102 @@
+\section{System Architecture}
+\label{sec:arch}
+
+The solution follows the \textbf{Lambda architecture}. A \emph{batch layer} keeps the full history in a
+lakehouse and trains the models offline; a \emph{speed layer} processes the live streams every 60~s and
+produces current predictions; a \emph{serving layer} merges both views for the web application.
+Figure~\ref{fig:arch} shows the components and data flows; solid boxes are implemented in Milestone~2,
+dashed boxes are planned.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw=black!70, rounded corners=2pt, fill=white, text width=2.75cm, align=center,
+              font=\scriptsize, inner sep=3pt, minimum height=1.25cm},
+  done/.style={box, draw=green!50!black, line width=0.9pt},
+  plan/.style={box, dashed},
+  flow/.style={-{Stealth[length=2.2mm]}, thick, black!65},
+  lbl/.style={font=\tiny, fill=white, inner sep=1pt, align=center},
+  layer/.style={draw=none, rounded corners=6pt, inner sep=7pt}
+]
+% ---------------- speed layer
+\node[done] (live) at (0,5.2) {\textbf{Live APIs}\\NOAA NWS alerts (GeoJSON)\\DriveNC road events (JSON)\\polled every 60 s};
+\node[done] (prod) at (3.6,5.2) {\textbf{Python producers}\\NWS and DriveNC pollers\\(\code{stream_*.py})};
+\node[plan] (rp) at (7.2,5.2) {\textbf{Redpanda}\\(Kafka API)\\topics: \code{weather_alerts}, \code{road_events}};
+\node[plan] (sss) at (10.8,5.2) {\textbf{Spark Structured}\\\textbf{Streaming}\\60 s trigger, watermark, $N$-min windows per county, model inference};
+% ---------------- batch layer
+\node[done] (bsrc) at (0,0.4) {\textbf{Batch sources}\\MEDSL, NC absentee, Open-Meteo, IEM (NWS alerts), US Accidents, ACS, Gazetteer, BLS LAUS};
+\node[done] (bing) at (3.6,0.4) {\textbf{Python batch jobs}\\\code{batch_*.py}\\retries, manifest, chunked reads};
+\node[plan] (lake) at (7.2,0.4) {\textbf{Lakehouse}\\S3 object storage, Parquet + Delta Lake\\Bronze $\rightarrow$ Silver $\rightarrow$ Gold};
+\node[plan] (sb) at (10.8,0.4) {\textbf{Spark batch + offline ML}\\cleaning, joins, panels;\\Model 1 and Model 2 training, model registry};
+% ---------------- shared feature code
+\node[done, text width=2.65cm, minimum height=0.9cm] (feat) at (9.0,2.8) {\textbf{Shared features}\\\code{road_features.py}\\\code{alert_features.py}};
+% ---------------- serving layer
+\node[plan] (pg) at (14.8,5.2) {\textbf{PostgreSQL + PostGIS}\\county shapes, latest features, predictions, baselines};
+\node[plan] (api) at (14.8,2.8) {\textbf{FastAPI}\\REST endpoints, slider scenarios};
+\node[plan] (ui) at (14.8,0.4) {\textbf{Web UI}\\React + PyDeck: map, 270 EV bar, sliders, drill-down};
+
+% ---------------- layer backgrounds
+\begin{scope}[on background layer]
+\node[layer, fill=orange!10, fit=(live)(sss), label={[font=\scriptsize\bfseries, anchor=south west]north west:SPEED LAYER (real time, every 60 s)}] {};
+\node[layer, fill=blue!7, fit=(bsrc)(sb), label={[font=\scriptsize\bfseries, anchor=north west]south west:BATCH LAYER (historical data, scheduled jobs)}] {};
+\node[layer, fill=purple!8, fit=(pg)(ui), label={[font=\scriptsize\bfseries, anchor=south]north:SERVING LAYER}] {};
+\end{scope}
+
+% ---------------- flows
+\draw[flow] (live) -- node[lbl, above=2pt]{1} (prod);
+\draw[flow] (prod) -- node[lbl, above=2pt]{2} (rp);
+\draw[flow] (rp) -- node[lbl, above=2pt]{3} (sss);
+\draw[flow] (sss) -- node[lbl, above=2pt]{4} (pg);
+\draw[flow] (bsrc) -- node[lbl, above=2pt]{5} (bing);
+\draw[flow] (bing) -- node[lbl, above=2pt]{6} (lake);
+\draw[flow] (lake) -- node[lbl, above=2pt]{7} (sb);
+\draw[flow] (sb.east) -- ++(0.45,0) |- node[lbl, pos=0.8, above=1pt]{8} ($(pg.west)+(0,-0.35)$);
+\draw[flow] (rp) -- node[lbl, left=2pt]{9 archive} (lake);
+\draw[flow] (sb.north) ++(0.6,0) -- node[lbl, right=2pt]{10 trained\\models} ($(sss.south)+(0.6,0)$);
+\draw[flow, dashed] (feat) -- (sss);
+\draw[flow, dashed] (feat) -- (sb);
+\draw[flow] (pg) -- node[lbl, right=2pt]{11} (api);
+\draw[flow, {Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}] (api) -- node[lbl, right=2pt]{12 map data /\\slider values} (ui);
+\end{tikzpicture}}
+\caption{Lambda architecture of ElectoralDrift US with numbered data flows. Green solid border: implemented in
+Milestone~2 (sample scripts); dashed border: planned. The road-accident and weather-alert features are
+defined once (\code{road_features.py}, \code{alert_features.py}) and used by both the batch and the speed
+layer.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Data Flows}
+
+\begin{enumerate}
+\item \textbf{Speed layer (flows 1--4):} producers poll NOAA NWS and DriveNC every 60~s and publish JSON
+  messages to Redpanda. Spark Structured Streaming reads them every 60~s, maps them to counties in
+  $N$-minute windows, turns NWS alerts into the alert features and DriveNC crash events into the daily
+  accident feature, runs Model~2 and upserts
+  features and predictions into PostgreSQL. The window is a margin against missed or late polls, not an
+  average: an alert seen in any poll of the last $N$ minutes stays active (e.g.\ if the 11:59 poll fails,
+  a flood warning seen at 11:58 still counts at 12:00), so the model receives the same 0/1 flags and daily
+  counts as in training.
+\item \textbf{Batch layer (flows 5--7):} batch jobs download historical files into the Bronze layer; Spark
+  builds the Silver and Gold tables (including accidents per county and day from US Accidents and alert
+  features from the IEM archive) and trains
+  Model~1 and Model~2 offline.
+\item \textbf{Links between layers (flows 8--10):} the batch layer loads county baselines and shapes into
+  PostgreSQL and provides trained models to the streaming job; every live message is archived to Bronze,
+  so the history can be re-processed at any time and the live accident baseline (120 days) can be built
+  from archived DriveNC snapshots.
+\item \textbf{Serving layer (flows 11--12):} FastAPI reads only from PostgreSQL; when the user moves a
+  slider, it applies the change to the latest features, reruns the models and returns new county results
+  without interrupting the live streams.
+\end{enumerate}
+
+\subsection{Technologies}
+
+\begin{enumerate}
+\item \textbf{Implemented:} Python 3 (requests, pandas, numpy) for acquisition and the first
+  transformations; unittest for tests; Git and GitHub.
+\item \textbf{Planned -- processing:} Redpanda (Kafka API), PySpark batch and Spark Structured Streaming.
+\item \textbf{Planned -- storage:} S3-compatible object storage with Parquet + Delta Lake; PostgreSQL + PostGIS.
+\item \textbf{Planned -- ML and UI:} CatBoost / LightGBM, statsmodels; FastAPI, React, PyDeck.
+\item \textbf{Planned -- infrastructure:} Docker Compose and Terraform on OVHcloud virtual machine.
+\end{enumerate}

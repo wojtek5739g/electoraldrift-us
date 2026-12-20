@@ -1,0 +1,84 @@
+\section{Conceptual Data Model}
+
+The central entity is the \textbf{County}, identified by its 5-digit FIPS code. Every other entity either
+describes a county (profile, unemployment), observes it over time (weather, road accidents, early votes)
+or is derived from such observations (daily accident and alert features, predictions). Elections connect results,
+early votes and predictions in time. Figure~\ref{fig:er} shows the entities and their relationships.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  ent/.style={draw=black!70, rounded corners=2pt, fill=#1, text width=3.15cm, align=center,
+              font=\small, inner sep=3pt, minimum height=1.1cm},
+  ent/.default={blue!6},
+  rel/.style={-, thick, black!55, rounded corners=3pt},
+  card/.style={font=\scriptsize, fill=white, inner sep=1pt}
+]
+% row 1
+\node[ent=gray!12] (state) at (0,6.4) {\textbf{State}\\\scriptsize state\_fips, postal code, electoral votes};
+\node[ent=gray!12] (election) at (12.3,6.4) {\textbf{Election}\\\scriptsize election\_date, type, incumbent party};
+% row 2
+\node[ent=green!8] (profile) at (0,3.2) {\textbf{CountyProfile}\\\scriptsize county\_fips, acs\_year, income, education, transit};
+\node[ent=yellow!25] (county) at (6.15,3.2) {\textbf{County}\\\scriptsize county\_fips (PK), name, centroid, land area, geometry};
+\node[ent=orange!12] (result) at (12.3,3.2) {\textbf{CountyResult}\\\scriptsize county\_fips, election, party, votes, mode};
+% row 3
+\node[ent=green!8, text width=3.35cm] (unemp) at (0,0) {\textbf{\scriptsize UnemploymentMonth}\\\scriptsize county\_fips, year, month, rate (optional)};
+\node[ent] (weather) at (4.1,0) {\textbf{WeatherDay}\\\scriptsize county\_fips, date, precipitation, gusts, temperature};
+\node[ent] (alert) at (8.2,0) {\textbf{WeatherAlert}\\\scriptsize VTEC code, areas (UGC), start, end};
+\node[ent=orange!12] (early) at (12.3,0) {\textbf{DailyEarlyVote}\\\scriptsize county\_fips, date, party, ballot type, count};
+% row 4
+\node[ent=purple!8] (alertday) at (0,-3.3) {\textbf{AlertDay}\\\scriptsize county\_fips, date, alert counts, hazard flags};
+\node[ent=purple!8] (accday) at (4.1,-3.3) {\textbf{AccidentDay}\\\scriptsize county\_fips, date, accidents, severe, baseline, accidents\_rel};
+\node[ent=purple!8] (feat) at (8.2,-3.3) {\textbf{\footnotesize FeatureSnapshot}\\\scriptsize county\_fips, window\_end, live features};
+\node[ent=purple!8] (pred) at (12.3,-3.3) {\textbf{Prediction}\\\scriptsize county\_fips, timestamp, scenario, margin, turnout};
+% row 5
+\node[ent] (acc) at (2.05,-6.4) {\textbf{RoadAccident}\\\scriptsize accident\_id, county, start\_time, severity (history)};
+\node[ent] (event) at (6.15,-6.4) {\textbf{RoadEvent}\\\scriptsize event\_id, county, type, subtype, start, polled\_at (live)};
+
+% relationships
+\draw[rel] (state) -- node[card, pos=0.18]{1} node[card, pos=0.82]{N} (county);
+\draw[rel] (county) -- node[card, pos=0.18]{1} node[card, pos=0.82]{N} (profile);
+\draw[rel] (county) -- node[card, pos=0.18]{1} node[card, pos=0.82]{N} (result);
+\draw[rel] (election) -- node[card, pos=0.2]{1} node[card, pos=0.8]{N} (result);
+\draw[rel] (county.south west) -- node[card, pos=0.12]{1} node[card, pos=0.88]{N} (unemp.north east);
+\draw[rel] (county) -- node[card, pos=0.2]{1} node[card, pos=0.8]{N} (weather);
+\draw[rel] (county) -- node[card, pos=0.2]{N} node[card, pos=0.8]{M} (alert);
+\draw[rel] (county.south east) -- node[card, pos=0.12]{1} node[card, pos=0.88]{N} (early.north west);
+\draw[rel] (election.east) -- ++(0.55,0) |- node[card, pos=0.9]{N} (early.east);
+\node[card] at ($(election.east)+(0.3,0.15)$) {1};
+% bus from County down to AccidentDay and FeatureSnapshot
+\draw[rel] (county.south) -- (6.15,-1.65) -| node[card, pos=0.85]{N} (accday.north);
+\draw[rel] (6.15,-1.65) -| node[card, pos=0.85]{N} (feat.north);
+\node[card] at (6.4,1.95) {1};
+% accidents and live events are aggregated into AccidentDay
+\draw[rel] (acc) -- node[card, pos=0.2]{N} node[card, pos=0.8]{1} (accday);
+\draw[rel] (event) -- node[card, pos=0.2]{N} node[card, pos=0.8]{1} (accday);
+\draw[rel] (feat) -- node[card, pos=0.2]{1} node[card, pos=0.8]{N} (pred);
+% alerts in effect during voting hours are aggregated into AlertDay (N:M), which belongs to one county
+\draw[rel] (4.1,-1.65) -| node[card, pos=0.9]{N} (alertday.north);
+\draw[rel] (7.4,0 |- alert.south) node[card, below=1pt]{N} |- (2.05,-1.1) |- node[card, pos=0.75]{M} (alertday.east);
+\end{tikzpicture}
+\caption{Conceptual data model. Grey: reference dimensions; yellow: the central County entity; green:
+county structure; blue: weather and road observations; orange: election facts; purple: derived features
+and serving-layer entities produced by the models.}
+\label{fig:er}
+\end{figure}
+
+\paragraph{Key entities.}
+\begin{enumerate}
+\item \textbf{County} (\code{county_fips}) -- the central entity; belongs to one \textbf{State}.
+\item \textbf{Election facts:} \textbf{Election} (date, party of the sitting president),
+  \textbf{CountyResult} (votes per party and mode, MEDSL) and \textbf{DailyEarlyVote} (ballots per day,
+  registration party and ballot type, NC absentee files 2016--2024).
+\item \textbf{County structure:} \textbf{CountyProfile} (ACS, one per vintage) and
+  \textbf{UnemploymentMonth} (BLS LAUS, optional).
+\item \textbf{Observations:} \textbf{WeatherDay} (Open-Meteo), \textbf{WeatherAlert} (NOAA NWS live, IEM archive for
+  history; one alert covers many counties, N:M), \textbf{RoadAccident} (US Accidents, history) and \textbf{RoadEvent}
+  (DriveNC, live; only crash events enter the feature).
+\item \textbf{Derived and serving entities:} \textbf{AccidentDay} (accidents per county and day with the
+  relative feature; built from RoadAccident in the batch layer and from RoadEvent in the speed layer),
+  \textbf{AlertDay} (alerts in effect in a county during the day's voting hours; built from the IEM archive
+  in the batch layer and from live NWS polls in the speed layer),
+  \textbf{\footnotesize FeatureSnapshot} (live features of a county in an $N$-minute window) and \textbf{Prediction}
+  (margin and turnout for a county, live or for a slider scenario).
+\end{enumerate}

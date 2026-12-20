@@ -1,0 +1,76 @@
+\section{Data Acquisition and Transformation}
+
+\subsection{Acquisition Strategy}
+
+Each source has its own Python module in \code{src/acquisition/} (\code{batch_*.py} for history,
+\code{stream_*.py} for live data), and \code{run_samples.py} runs them in order and writes an OK/FAIL
+summary. The modules use \textbf{requests}, \textbf{pandas}, \textbf{numpy} and \textbf{zipfile}, and share one helper (\code{common.py}) that provides:
+
+\begin{enumerate}
+\item \textbf{Safe downloads:} files are streamed to a temporary file and renamed only when complete.
+\item \textbf{Retries:} exponential back-off on HTTP 429 and 5xx errors, no retries on 4xx errors.
+\item \textbf{Idempotency:} files that already exist are not downloaded again.
+\item \textbf{Manifest:} every download is logged (source, URL, size, time, status) for the tests.
+\item \textbf{Chunked reading:} large files (7.7M US Accidents records, up to 5.1M NC ballots per
+  election, 338 MB BLS file) are read in chunks of 0.5--1M rows, keeping only the needed columns.
+\item \textbf{Fail-fast checks:} a missing required column or weather location raises an error, a missing
+  manual input or API key marks the step as failed, and the runner returns a non-zero exit code instead of
+  a false OK.
+\item \textbf{Secrets:} API keys are read from environment variables and removed from log messages.
+\end{enumerate}
+
+Batch sources are refreshed on a schedule that follows their publication: BLS LAUS (monthly), ACS and the Census
+Gazetteer (yearly) are downloaded again from the same sources when a new release appears, and the
+election files after each election. In the target system the two live modules become \textbf{producers} that poll their APIs every 60~s and
+publish JSON messages to the \textbf{Redpanda} topics \code{weather_alerts} and \code{road_events}; a
+third, planned producer will fetch the Open-Meteo forecast for the current day every 2 hours (topic
+\code{weather_daily}), so that the live weather values match the training features.
+Functional and quality tests of these modules are described in the separate Test Documentation.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\begin{tabularx}{\textwidth}{|P{2.4cm}|L|L|}
+\hline
+\thead \textbf{Source} & \textbf{API limitation} & \textbf{Our solution} \\
+\hline
+\textbf{MEDSL} (Dataverse) & Guestbook form required; the API returns HTTP 400 & One manual download, validated by the script \\
+\hline
+\textbf{US Accidents} (Kaggle) & Login required; large file; non-commercial licence & One manual download of the ZIP, read in chunks without unpacking \\
+\hline
+\textbf{DriveNC} (NCDOT) & Free developer key required; 10 calls per 60 s & Key in \code{DRIVENC_API_KEY}; one call per 60 s covers the whole state \\
+\hline
+\textbf{Census ACS} & API key required & Key stored in an environment variable \\
+\hline
+\textbf{Open-Meteo} & Non-commercial use; about 10,000 calls per day; every location counts as a call & 20 counties per request, pauses; one 47-day window per election; live forecast for the swing-state counties every 2 hours \\
+\hline
+\textbf{NOAA NWS} (live API) & Alerts are kept for only about seven days & History from the IEM archive (CSV per state and window) \\
+\hline
+\textbf{IEM} archive & CSV column names differ from the documented shapefile names; forecast zones are renumbered over time & Column names mapped in the parser; zone--county files of 2025 and 2020, manual file for older zones, unmapped zones logged \\
+\hline
+\textbf{NOAA NWS}, \textbf{BLS} & User-Agent with a contact e-mail required & Contact set in \code{EDUS_CONTACT} \\
+\hline
+\textbf{NC absentee} & 100--240 MB per election, with personal data & Chunked reading; only aggregates kept \\
+\hline
+\end{tabularx}
+\caption{API limitations and how we handle them.}
+\end{table}
+
+\subsection{Transformation and Storage Strategy}
+
+Data follows the \textbf{Medallion Architecture} (Bronze $\rightarrow$ Silver $\rightarrow$ Gold), as in PM1:
+
+\begin{enumerate}
+\item \textbf{Bronze Layer (Raw Archive):} files exactly as received (CSV, ZIP, JSON) and every live
+  message, never modified, so all later steps can be re-run.
+\item \textbf{Silver Layer (Cleaned):} typed, deduplicated and FIPS-harmonised tables, one per entity of the
+  data model, e.g.\ weather, early votes and accidents per county and day.
+\item \textbf{Gold Layer (Model-ready):} the Model~1 and Model~2 panels, partitioned by \code{state} and
+  \code{election_year}.
+\item \textbf{Serving Store:} \textbf{PostgreSQL + PostGIS} with county shapes, the latest features per
+  county and recent predictions (kept 48 hours). It can be rebuilt from Gold at any time.
+\end{enumerate}
+
+In Milestone~2 the Bronze and Silver samples are stored locally as CSV files. In the target system the
+lakehouse runs on S3-compatible object storage with \textbf{Parquet + Delta Lake}, processed by
+\textbf{PySpark}.

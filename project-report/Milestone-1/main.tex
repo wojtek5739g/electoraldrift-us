@@ -1,0 +1,461 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{cite}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}   
+\usepackage{wrapfig}    
+\usepackage{color}  
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{listings}
+% \usepackage{subfig} % Commented out to prevent conflict with subcaption
+\usepackage{array}
+\usepackage[dvipsnames,svgnames]{xcolor}
+\usepackage{pdflscape}
+\usepackage{latexsym}
+\usepackage{multicol}
+\usepackage{colortbl}
+\usepackage[round]{natbib} % Required to change bibliography style to APA
+\usepackage{amsmath} % Required for some math elements
+\usepackage{amstext}
+\usepackage{mathtools}
+\DeclarePairedDelimiter\abs{\lvert}{\rvert}
+\DeclarePairedDelimiter\norm{\lVert}{\rVert}
+\usepackage{geometry}
+\usepackage{sectsty}
+\newgeometry{tmargin=2cm, bmargin=2cm, lmargin=1.5cm, rmargin=1.5cm}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{pgfplots}
+\usepackage[shortlabels]{enumitem}
+\usepackage{booktabs}
+\usepackage{textcomp}
+\usepackage{gensymb}
+\sectionfont{\color{RoyalBlue}}
+\subsectionfont{\color{ForestGreen}} 
+\pgfplotsset{compat=1.7}
+\usepackage{multirow}
+\usepackage{algorithm} 
+\usepackage{algpseudocode} 
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, calc, backgrounds}
+\newcommand\tab[1][1cm]{\hspace*{#1}}
+\usepackage[colorlinks=true,urlcolor=blue,citecolor=blue]{hyperref}  
+
+\title{\textbf{ElectoralDrift US}: Real-Time Electoral Nowcast, Infrastructure Stress, and Disinformation Analytics\\ \large Big Data Analytics — Project Plan}
+\author{Maria Krawczyk, Wojciech Grunwald}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+% ============================================================================
+\section{Project Deliverables from the User's Perspective}
+% ============================================================================
+
+\subsection{High-Level Description}
+\textbf{Electoral Drift US} is an end-to-end Big Data analytics platform and interactive decision-support system designed for political analysts, campaign strategists, election observers, and data journalists. Grounded in retrospective voting theory and meteorological turnout modeling, the system functions as a \textbf{Real-Time Political Nowcast}—answering the question: 
+
+\textit{``If a presidential election were held right now today, how would real-time regional disruptions intercity and metro transit breakdowns, severe weather alerts, and GDELT/Bluesky viral disinformation spikes interact with long-term structural socio-economic stressors (AI labor displacement risk and mortgage credit denials) to shift voter turnout and two-party vote margins across the United States?''}
+
+From the end-user's perspective, the primary deliverable is a single-screen \textbf{Real-Time Nowcast \& Stress Simulation Command Center} web application featuring four core functional modules:
+
+\begin{enumerate}
+    \item \textbf{Live 270-to-Win Electoral College Progress Bar:} Anchored at the top of the interface, this dynamic stacked bar tracks all 538 US Electoral College votes across 50 states and Washington, D.C. Out of the 538 Electoral Votes (EV), 226 EV (Democratic) and 219 EV (Republican) represent safe/likely baseline states from the 2024 election cycle, while 93 EV across the seven primary battleground states (\textbf{Pennsylvania: 19, Georgia: 16, North Carolina: 16, Michigan: 15, Arizona: 11, Wisconsin: 10, Nevada: 6}) are dynamically reallocated in real time as streaming telemetry updates the nowcast baseline (with possibility of adding new states support in new versions).
+    \item \textbf{Two-Tier Interactive US Choropleth Map:} The central canvas supports both a macro 50-state overview and a micro 5-digit \textbf{County FIPS} view. Users can toggle the active visual encoding across five analytical layers:
+    \begin{itemize}
+        \item \textit{Predicted Nowcast Two-Party Vote Margin} ($\%\text{Dem} - \%\text{Rep}$), highlighting counties and states at high risk of swinging relative to their historical baselines (color gradients applied).
+        \item \textit{Amtrak \& Urban Metro Commuter Delay Index}, displaying real-time rail and subway disruptions weighted by county public-transit dependency.
+        \item \textit{NOAA Severe Weather Stress}, mapping active flood, winter storm, and severe thunderstorm advisories alongside live precipitation and wind gusts.
+        \item \textit{Political Disinformation Velocity}, visualizing the rolling 5-minute intensity of flagged hyperpartisan or fabricated social media posts and GDELT NGram frequencies.
+        \item \textit{Structural AI Labor \& Housing Vulnerability}, exposing baseline occupational automation risk and federal mortgage denial rates per county.
+    \end{itemize}
+    \item \textbf{Interactive ``What-If'' Stress Simulation Sliders:} A parametric control sidebar enables users to conduct conterfactual sensitivity analysis. These sliders act as \textbf{Macro Shock Injectors}: when a user drags a slider (e.g., adding $+45$ minutes to Amtrak delays or $+150\%$ to disinformation viral velocity), the backend takes a snapshot of the current factual stream vector, applies the user's perturbation vector values, and passes the modified feature matrix into the offline-trained machine learning model to instantly re-color the map and electoral bar without interrupting the background live streams.
+    \item \textbf{County Drill-Down Inspector \& Sub-Minute Telemetry Ticker:} Clicking any state or county opens a detailed inspection panel listing pivot counties (in case of state-view) by 5-digit FIPS code, feature attribution breakdowns, an AI-generated ``Situation Room'' summary brief, and a scrolling live log of sub-minute events from Bluesky, GDELT Web NGrams, Amtraker, MBTA, and NOAA.
+\end{enumerate}
+
+% ============================================================================
+\section{Business Process Modeling}
+% ============================================================================
+
+\subsection{Core Project Use-Case}
+The core use-case centers on \textbf{Real-Time Nowcasting and Counterfactual Scenario Assessment} under current daily conditions:
+
+\begin{enumerate}
+    \item \textbf{Continuous Telemetry Ingestion \& Baseline Monitoring:} The analyst opens the ElectoralDrift US dashboard, which subscribes to the backend serving layer. In the background, the platform continuously ingests streams (social firehose, rail/metro delays, GDELT NGram text archives, and NOAA weather alerts) and joins them against pre-computed county socioeconomic baselines stored in the lakehouse.
+    \item \textbf{Automated Nowcast Calculation:} The stream processing engine evaluates the live feature vector $X_t$ every 60 seconds against the offline-trained model, generating updated nowcast turnout predictions $\hat{T}_{\text{FIPS}}$ and two-party margins $\hat{M}_{\text{FIPS}}$ for supported counties.
+    \item \textbf{Visual Inspection \& Anomaly Detection:} If today's real-world disruptions cause a battleground state's Electoral College allocation to swing across the 270 threshold relative to the 2024 baseline, the dashboard highlights the affected state. The analyst selects Pennsylvania on the map to inspect its pivot counties (e.g. \texttt{42101} Philadelphia, \texttt{42003} Allegheny) and review the live telemetry ticker.
+    \item \textbf{Interactive ``What-If'' Stress Testing:} To evaluate worst-case progression (e.g., simulating a sudden transport strike or coordinated fake news blitz), the analyst drags the \textit{Metro/Amtrak Delay} slider to $+45\text{ min}$ and the \textit{Disinformation Surge} slider to $+150\%$. The serving API runs low-latency counterfactual inference, immediately re-coloring the map and updating the 270 Electoral College bar.
+    \item \textbf{Actionable Decision \& Brief Generation:} Based on the simulated swing risk, the analyst requests an automated GenAI Situation Brief summarizing the primary causal drivers to guide rapid communications or monitoring.
+\end{enumerate}
+
+\subsection{Formal Business Process Diagram}
+Figure \ref{fig:bpmn_diagram} presents the formal business process diagram modeled across three operational swimlanes: the \textbf{Analyst (User)}, the \textbf{WebUI \& API}, and the \textbf{Stream \& Batch\& ML Engine}.
+
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=1.0\linewidth]{BPMN.pdf}
+    \caption{Business Process Diagram for the ElectoralDrift US nowcast and counterfactual use-case}
+    \label{fig:bpmn_diagram}
+\end{figure}
+
+% ============================================================================
+\section{Data Sources and Datasets Investigation}
+% ============================================================================
+
+\subsection{Preliminary Investigation of Sources and Datasets}
+An initial investigation of open streaming repositories (\texttt{awesome-public-streaming-datasets}) and batch repositories (\texttt{awesome-public-datasets}) was conducted to assemble a comprehensive US dataset ecosystem. A major architectural advantage of targeting the United States is that many electoral, demographic, labor, and meteorological datasets can be deterministically joined using the standardized 5-digit \textbf{US County FIPS code} (e.g., \texttt{42101} for Philadelphia County, PA; \texttt{26163} for Wayne County, MI).
+
+Table \ref{tab:data_sources} summarizes all real-time streaming sources (each operating at sub-minute velocity without paid API keys) and static batch datasets utilized in the project.
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\begin{tabular}{p{2.9cm}p{3.4cm}p{2.2cm}p{2.2cm}p{4.8cm}}
+\toprule
+\textbf{Domain} & \textbf{Source / Dataset} & \textbf{Mode \& Format} & \textbf{Velocity / Volume} & \textbf{Key Attributes \& Role} \\ \midrule
+\textbf{Social Disinfo Stream} & \textbf{Bluesky Jetstream v2} (\texttt{bsky.network}) & Real-Time (WebSocket JSON) & $50\text{--}150$ msg/sec ($\sim 1.2\text{ GB/day}$) & Live public posts filtered by US political/economic keywords; scored for disinformation risk. \\ \addlinespace
+\textbf{Wiki Edit Wars} & \textbf{Wikimedia EventStreams} & Real-Time (SSE JSON) & $20\text{--}50$ events/sec ($\sim 0.4\text{ GB/day}$) & Real-time edits to US political candidates, parties, and regional crisis Wikipedia pages. \\ \addlinespace
+\textbf{Global News NGrams} & \textbf{GDELT Web NGrams Dataset} & Real-Time (\texttt{.json.gz} files) & Every $1\text{ minute}$ ($\sim 2\text{ GB/day}$) & Minute-level compressed quadgram frequency histograms tracking emerging news themes and disinformation terms. \\ \addlinespace
+\textbf{National Rail Delays} & \textbf{Amtraker v3 API} (\texttt{api-v3.amtraker.com}) & Real-Time (REST JSON) & Polled every $30\text{ sec}$ & Live GPS coordinates (\texttt{lat}, \texttt{lon}), velocity, and station departure delays across all active US Amtrak trains. \\ \addlinespace
+\textbf{Urban Metro Transit} & \textbf{MBTA v3 Streaming API} \& Regional GTFS-RT & Real-Time (SSE / REST JSON) & Every $1\text{--}12\text{ sec}$ & Subway and commuter rail vehicle statuses, trip delay predictions, and service suspension alerts. \\ \addlinespace
+\textbf{Severe Weather \& Climate} & \textbf{NOAA NWS API} (\texttt{api.weather.gov}) + \textbf{Open-Meteo} & Real-Time (GeoJSON / JSON) & Polled every $30\text{--}60\text{ sec}$ & Active storm/flood warnings indexed natively by County FIPS (\texttt{geocode.SAME}) + live rain and wind gusts. \\ \midrule
+\textbf{Historical US Elections} & \textbf{MIT Election Data \& Science Lab (MEDSL)} & Batch (CSV / Parquet) & Static ($\sim 1.50\text{ GB}$) & County Presidential Returns (2000--2024) and precinct-level vote shares keyed by \texttt{county\_fips}. \\ \addlinespace
+\textbf{Labor \& Automation Risk} & \textbf{AI Career Threat Index} + \textbf{BLS LAUS/QCEW} & Batch (CSV / Parquet) & Static ($\sim 0.60\text{ GB}$) & Occupational automation replacement probabilities mapped to county employment mixes and jobless rates. \\ \addlinespace
+\textbf{Credit \& Demographics} & \textbf{FHA Mortgage Denial Data} + \textbf{US Census ACS} & Batch (CSV / Parquet) & Static ($\sim 0.80\text{ GB}$) & Regional mortgage denial rates, median income, education, and public transit commuter share per FIPS. \\ \addlinespace
+\textbf{Fake News Training Corpus} & \textbf{PolitiFact LIAR} \& \textbf{FakeNewsNet} & Batch (TSV / JSON) & Static ($\sim 0.25\text{ GB}$) & $12,800+$ labeled US political statements (\textit{pants-fire} to \textit{true}) for offline NLP classifier training. \\ \bottomrule
+\end{tabular}
+\caption{Comprehensive inventory of real-time streaming ($<1\text{ min}$) and batch datasets utilized in ElectoralDrift US.}
+\label{tab:data_sources}
+\end{table}
+
+\newpage
+
+\subsection{Base Data Characteristics}
+
+\subsubsection{Data Types}
+The project processes three distinct data modalities across its storage and compute layers:
+\begin{itemize}
+    \item \textbf{Unstructured Natural Language Text:} Raw social media posts from Bluesky \\(\texttt{commit.record.text}), quadgram news snippets from GDELT Web NGrams (\texttt{.text.gz}), Wikipedia revision comments, and labeled political claims from PolitiFact LIAR.
+    \item \textbf{Semi-Structured Event Streams \& Geospatial Geometries:} Hierarchical JSON and GeoJSON payloads emitted by Amtraker v3, MBTA SSE streams, NOAA weather alerts, and TopoJSON/GeoJSON county boundary polygons (`us-atlas`).
+    \item \textbf{Structured Tabular Microdata:} Historical election returns (MEDSL), macroeconomic labor tables (BLS, AI Career Threat Index), and housing credit metrics (FHA Mortgage Denials), standardized into columnar \textbf{Apache Parquet} files.
+\end{itemize}
+
+\subsubsection{Data Volume}
+\begin{itemize}
+    \item \textbf{Static Batch Storage Footprint:} The combined raw volume of historical MEDSL election archives ($\sim 1.50\text{ GB}$), BLS \& AI Career Threat labor tables ($\sim 0.60\text{ GB}$), FHA \& Census ACS demographic baselines ($\sim 0.80\text{ GB}$), and LIAR/FakeNewsNet corpora ($\sim 0.25\text{ GB}$) totals approximately \textbf{3.15 GB} in raw CSV/JSON format, compressing to \textbf{$\sim 850\text{ MB}$} in Snappy-compressed Parquet format.
+    \item \textbf{Streaming Ingestion Volume:} Filtering the Bluesky Jetstream firehose and downloading minute-level GDELT Web NGrams archives (\texttt{.text.gz}) yields approximately $\sim 1.8\text{--}2.5\text{ GB/day}$ of raw incoming events.
+\end{itemize}
+
+\subsubsection{Data Velocity}
+All real-time streams satisfy the course requirement of sub-minute ($<1\text{ min}$) ingestion frequency (mentioned in the first project meeting):
+\begin{itemize}
+    \item \textbf{Sub-Second Continuous Push Streams:} Bluesky Jetstream v2 WebSocket ($50\text{--}150\text{ msg/sec}$) and Wikimedia EventStreams SSE ($20\text{--}50\text{ events/sec}$) push events with $<250\text{ ms}$ latency.
+    \item \textbf{High-Frequency Infrastructure Streams ($1\text{--}30\text{ sec}$):} MBTA v3 SSE pushes vehicle/delay updates every $1\text{--}12\text{ seconds}$ and Amtraker v3 is polled every $30\text{ seconds}$.
+    \item \textbf{Micro-Batch Environmental \& News Feeds ($30\text{--}60\text{ sec}$):} NOAA active weather alerts, Open-Meteo weather arrays, and GDELT Web NGrams minute archives (\texttt{.text.gz}) are ingested by asynchronous Python producers every $30\text{ to }60\text{ seconds}$.
+\end{itemize}
+
+% ============================================================================
+\section{Data Processing Architecture and Flow}
+% ============================================================================
+
+\subsection{Key Assumptions for Stream Processing}
+The real-time speed layer processes unbounded event streams using the following architectural assumptions:
+\begin{enumerate}
+    \item \textbf{Message Brokering \& Topic Partitioning:} All asynchronous ingestion producers publish JSON events to three dedicated topics in \textbf{Redpanda} (a Kafka-compatible broker): \texttt{raw\_social\_news}, \texttt{transit\_telemetry}, and \texttt{weather\_alerts}. Topics are planned to be partitioned by state/FIPS prefix to guarantee ordering and parallel consumer group scalability.
+    \item \textbf{Event-Time Semantics \& Watermarking:} Stream processors (\textbf{PyFlink} / \textbf{Spark Structured Streaming}) operate on \textit{event time} rather than processing time, applying a 30-second watermark to gracefully handle out-of-order polling responses.
+    \item \textbf{Real-Time NLP Disinformation Scoring:} Incoming text payloads on \texttt{raw\_social\_news} from Bluesky and GDELT Web NGrams are passed through an in-memory quantized \texttt{ONNX} inference session (trained offline on the PolitiFact LIAR corpus), enriching each message with a disinformation probability $p_{\text{disinfo}} \in [0, 1]$.
+    \item \textbf{Spatial Point-in-Polygon \& FIPS Resolution:} GPS coordinates (\texttt{lat}, \texttt{lon}) from active Amtrak trains and metro vehicles are mapped in real time to 5-digit US County FIPS codes using an in-memory \texttt{R-tree} spatial lookup table.
+    \item \textbf{Windowed Aggregations:} Streams are aggregated across \textbf{5-minute tumbling windows} and \textbf{15-minute sliding windows} per \texttt{county\_fips} to compute real-time feature inputs: mean transit delay ($D_{\text{FIPS}, t}$), storm severity ($W_{\text{FIPS}, t}$), and disinformation intensity ($I_{\text{FIPS}, t}$).
+\end{enumerate}
+
+\subsection{Key Assumptions for Batch Processing and Offline ML Architecture}
+The batch layer follows a structured \textbf{Medallion Architecture (Bronze $\rightarrow$ Silver $\rightarrow$ Gold)} backed by (Scaleway) Object Storage:
+\begin{enumerate}
+    \item \textbf{Bronze Layer (Raw Archive):} Raw historical CSV/TSV files (MEDSL 2000--2024 county returns, BLS, AI Career Threat Index, FHA, LIAR dataset) and daily micro-batch dumps from Redpanda are stored immutable in Scaleway S3.
+    \item \textbf{Silver Layer (Cleaned \& FIPS-Harmonized Parquet):} Periodic \textbf{PySpark} batch jobs clean missing values, standardize occupational codes, and join all socio-economic tables on the 5-digit \texttt{county\_fips} key, outputting partitioned Apache Parquet tables.
+    \item \textbf{Gold Layer \& Offline Machine Learning Training:} Two primary offline machine learning pipelines are executed during scheduled batch runs:
+    \begin{itemize}
+        \item \textit{Offline Model 1 (Disinformation Classifier):} Fine-tunes a \texttt{DistilBERT} / \texttt{LightGBM} text classification pipeline on PolitiFact LIAR and FakeNewsNet, exporting model weights to S3 for stream inference.
+        \item \textit{Offline Model 2 (County Turnout \& Swing Regressor):} Trains a (presumably) CatBoostRegressor on historical county election outcomes (2000--2024) joined with historical weather, transit density, and socio-economic vulnerability features $V_{\text{FIPS}}$ across distinct input features (to be evaluated which ones \& how aggregations will work)
+    \end{itemize}
+    \item \textbf{Counterfactual Nowcast Evaluation via User Sliders:} The web application provides a control panel with sliders representing macroeconomic and infrastructural shocks (such as public transit delays, storm severity, or disinformation spikes). These sliders act as \textit{macro shock injectors}. 
+    
+    In the background, the system continuously processes real-time streaming data to compute the current baseline state (\textit{nowcast}). When a user adjusts a slider, the application captures the latest real-time data vector, applies the user's perturbation changes, and passes the modified data into the pre-trained machine learning model. The model instantly recalculates the predicted shift in electoral outcomes across US counties and refreshes the choropleth map and Electoral College progress bar without interrupting the background live data streams.
+\end{enumerate}
+
+\subsection{High-Level Data Flow Diagram}
+Figure \ref{fig:data_flow_diagram} illustrates the hybrid Lambda/Kappa data flow architecture connecting real-time streams, batch datasets, the offline machine learning pipeline, and the interactive user interface.
+
+\begin{figure}[!ht]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    font=\sffamily\scriptsize,
+    source/.style={
+        rectangle, rounded corners=3pt,
+        draw=NavyBlue, thick, fill=NavyBlue!10,
+        minimum width=3.2cm, minimum height=0.9cm,
+        align=center
+    },
+    batchsrc/.style={
+        rectangle, rounded corners=3pt,
+        draw=Sepia!90!black, thick, fill=Tan!20,
+        minimum width=3.2cm, minimum height=0.9cm,
+        align=center
+    },
+    broker/.style={
+        cylinder, shape border rotate=90, aspect=0.25,
+        draw=Crimson!80!black, thick, fill=Crimson!15,
+        minimum width=2.4cm, minimum height=4.2cm,
+        align=center
+    },
+    streamproc/.style={
+        rectangle, rounded corners=4pt,
+        draw=ForestGreen!80!black, thick, fill=ForestGreen!12,
+        minimum width=3.6cm, minimum height=1.3cm,
+        align=center
+    },
+    batchproc/.style={
+        rectangle, rounded corners=4pt,
+        draw=DarkOrange!85!black, thick, fill=Gold!18,
+        minimum width=3.6cm, minimum height=1.3cm,
+        align=center
+    },
+    storage/.style={
+        cylinder, shape border rotate=90, aspect=0.22,
+        draw=RoyalBlue!85!black, thick, fill=RoyalBlue!15,
+        minimum width=3.5cm, minimum height=1.6cm,
+        align=center
+    },
+    serving/.style={
+        rectangle, rounded corners=5pt,
+        draw=Purple!80!black, very thick, fill=Purple!10,
+        minimum width=3.5cm, minimum height=4.6cm,
+        align=center
+    },
+    streamarrow/.style={
+        -{Stealth[length=2.5mm,width=1.8mm]},
+        thick, draw=Crimson!85!black
+    },
+    batcharrow/.style={
+        -{Stealth[length=2.5mm,width=1.8mm]},
+        thick, dashed, draw=RoyalBlue!85!black
+    },
+    uiarrow/.style={
+        -{Stealth[length=2.5mm,width=1.8mm]},
+        very thick, draw=Purple!80!black
+    },
+    edgelabel/.style={
+        fill=white, inner sep=2pt,
+        font=\sffamily\tiny, align=center
+    }
+]
+
+\node[source] (s1) at (0,4.2)
+    {\textbf{Bluesky Jetstream v2}\\WebSocket ($100+$ msg/s)};
+
+\node[source] (s2) at (0,2.7)
+    {\textbf{GDELT Web NGrams}\\(\texttt{.json.gz} archives, 1m)};
+
+\node[source] (s3) at (0,1.2)
+    {\textbf{Amtraker v3 \& MBTA}\\Live Rail/Metro ($1\text{--}30$s)};
+
+\node[source] (s4) at (0,-0.3)
+    {\textbf{NOAA NWS \& Open-Meteo}\\Storm Alerts ($30\text{--}60$s)};
+
+\node[batchsrc] (b1) at (0,-2.1)
+    {\textbf{MEDSL US Elections}\\County Presidential CSVs};
+
+\node[batchsrc] (b2) at (0,-3.6)
+    {\textbf{AI Career Threat, BLS,}\\FHA \& PolitiFact LIAR};
+
+\node[broker] (redpanda) at (4.5,1.8)
+    {\textbf{Redpanda}\\(Kafka Broker)\\[0.15cm]
+     \texttt{raw\_social}\\
+     \texttt{transit\_wx}};
+
+\node[storage] (scaleway) at (4.5,-2.8)
+    {\textbf{Scaleway S3}\\Object Storage\\(Parquet Lakehouse)};
+
+\node[streamproc] (flink) at (9.2,2.6)
+    {\textbf{Stream Processor}\\
+     (PyFlink / Spark Streaming)\\
+     5m Tumbling Windows\\
+     + FIPS Spatial Join};
+
+\node[batchproc] (spark) at (9.2,-0.9)
+    {\textbf{Batch ETL (PySpark)}\\
+     Bronze $\rightarrow$ Silver $\rightarrow$ Gold\\
+     County FIPS Harmonization};
+
+\node[batchproc] (offlineml) at (9.2,-3.0)
+    {\textbf{Offline ML Training}\\
+     \texttt{CatBoostRegressor} (38 Features)\\
+     + \texttt{DistilBERT/LGBM} (Disinfo)};
+
+\node[serving] (ui) at (14.4,0.25)
+    {\textbf{Serving \& UI Layer}\\
+     (FastAPI + Streamlit)\\[0.15cm]
+     1. \textbf{270 EV Progress Bar}\\
+     2. \textbf{PyDeck US Map}\\
+     (State \& County FIPS)\\
+     3. \textbf{What-If Sliders}\\
+     (\textit{Macro Shock Injectors})\\
+     4. \textbf{GenAI Briefs}};
+
+\draw[streamarrow] (s1.east) -- (redpanda.west |- s1.east);
+\draw[streamarrow] (s2.east) -- (redpanda.west |- s2.east);
+\draw[streamarrow] (s3.east) -- (redpanda.west |- s3.east);
+\draw[streamarrow] (s4.east) -- (redpanda.west |- s4.east);
+
+\draw[batcharrow]
+    (b1.east) -- (2.25,-2.1)
+    -- (2.25,-2.35)
+    -- (scaleway.west |- 2.25,-2.35);
+
+\draw[batcharrow]
+    (b2.east) -- (2.0,-3.6)
+    -- (2.0,-3.3)
+    -- (scaleway.west |- 2.0,-3.3);
+
+\draw[batcharrow]
+    (redpanda.south) --
+    node[edgelabel,left,xshift=-2pt]
+    {Micro-batch\\Sink}
+    (scaleway.north);
+
+\draw[streamarrow]
+    (redpanda.east) -- (flink.west);
+
+\draw[batcharrow]
+    (scaleway.east) -- (spark.west);
+
+\draw[batcharrow]
+    (spark.south) -- (offlineml.north);
+
+\coordinate (mlroute) at (11.65,-3.0);
+
+\draw[batcharrow]
+    (offlineml.east) -- (mlroute)
+    -- (11.65,1.75)
+    -- node[edgelabel,right,pos=0.48]
+        {CatBoost / ONNX\\Artifacts}
+    (flink.south east);
+
+\draw[streamarrow]
+    (flink.east) -- (ui.west |- flink.east);
+
+\draw[batcharrow]
+    (spark.east) --
+    (ui.west |- spark.east);
+
+\coordinate (sliderroute) at (14.4,-4.65);
+\coordinate (mlinput) at (9.2,-4.0);
+
+\draw[uiarrow]
+    (ui.south) -- (sliderroute)
+    -- (9.2,-4.65)
+    -- (mlinput)
+    -- (offlineml.south);
+
+\node[edgelabel] at (11.8,-4.65)
+    {User Counterfactual Sliders
+     ($\Delta D,\Delta W,\Delta I$)};
+
+\end{tikzpicture}%
+}
+\caption{High-Level Hybrid Lambda/Kappa Data Flow Diagram for ElectoralDrift US nowcast architecture}
+\label{fig:data_flow_diagram}
+\end{figure}
+
+% ============================================================================
+\section{Proposed Solution Infrastructure}
+% ============================================================================
+
+\subsection{Infrastructure Outline}
+To satisfy strict academic cost efficiency—maintaining total cloud expenditure well within the target budgetary limit—the solution infrastructure is designed for deployment on Scaleway or OVHCloud (Europeans cloud providers).
+
+\newpage
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\begin{tabular}{p{3.8cm}p{3.5cm}p{4.2cm}p{3.5cm}}
+\toprule
+\textbf{Infrastructure Component} & \textbf{Scaleway Resource Tier} & \textbf{Compute / Storage Profile} & \textbf{Operational Lifecycle} \\ \midrule
+\textbf{Data Lakehouse \& Model Registry} & Scaleway Object Storage (Standard S3) & Scalable S3-compatible object bucket for Parquet datasets & $24/7$ Persistent Data Lakehouse \\ \addlinespace
+\textbf{Stream Ingestion \& Broker Node} & Scaleway Development Instance Tier & Lightweight vCPU and RAM allocation for message brokers & $24/7$ Continuous Ingestion Node \\ \addlinespace
+\textbf{Batch ETL, ML Training \& Serving Node} & Scaleway General Purpose Tier (On-Demand) & Scaled vCPU and memory allocation for heavy ML workloads & On-Demand / Hibernate when idle \\ \addlinespace
+\textbf{Interactive UI Hosting} & Scaleway Serverless Containers / PaaS & Auto-scaling container instance with scale-to-zero capability & On-Demand / Scales down on zero traffic \\ \bottomrule
+\end{tabular}
+\caption{Architectural proposal of (in case of Scaleway) cloud compute and storage tiers aligned with project budgetary constraints.}
+\label{tab:scaleway_budget}
+\end{table}
+
+\subsection{Big Data Technologies and Platforms}
+\begin{itemize}
+    \item \textbf{Streaming Message Broker - Redpanda:} Deployed in place of traditional Apache Kafka + ZooKeeper. Written in C++, Redpanda is $100\%$ compatible with the Apache Kafka protocol while consuming minimal memory in developer mode and requiring zero complex JVM heap tuning.
+    \item \textbf{Stream Processing - PyFlink / Spark Structured Streaming:} Consumes sub-minute topics from Redpanda, executes 5-minute window aggregations, performs spatial FIPS lookups, and triggers real-time ML nowcast inference.
+    \item \textbf{Batch Processing \& Lakehouse Storage - PySpark + Apache Parquet on Scaleway S3:} Executes distributed queries across MEDSL election archives, BLS labor statistics, and FHA mortgage denial datasets, reading and writing directly to Scaleway S3 via the \texttt{s3a://} filesystem connector.
+    \item \textbf{Offline Machine Learning - CatBoost and ONNX Runtime:}
+    \begin{itemize}
+        \item \texttt{CatBoost} handles offline gradient-boosted regression on historical US county swing and turnout data, and is exported to \texttt{ONNX} for sub-millisecond CPU inference inside the stream processor.
+        \item \texttt{LightGBM} powers the NLP disinformation text classifier trained on PolitiFact LIAR.
+    \end{itemize}
+    \item \textbf{Serving \& Geospatial UI - FastAPI, Streamlit, and PyDeck (Deck.gl):} FastAPI exposes low-latency REST/WebSocket endpoints for the current county nowcast state store and counterfactual slider evaluations, while Streamlit and GPU-accelerated \texttt{PyDeck} render the 270 Electoral College bar and multi-layer US choropleth maps.
+\end{itemize}
+
+% ============================================================================
+\section{Planned Use of GenAI Tools}
+% ============================================================================
+
+\subsection{GenAI Integration and Use Cases}
+Generative AI is integrated into \textbf{ElectoralDrift US} various areas: (1) as an embedded runtime analytical feature within the application, and (2) as a software development accelerator.
+
+\begin{enumerate}
+    \item \textbf{Runtime Product Integration (Automated ``Situation Room'' County Briefings):}
+    When a user clicks a battleground state or county an integrated LLM agent (via API call to some model) synthesizes the structured telemetry vector (e.g., $+38\text{ min}$ SEPTA/Amtrak delay, active NOAA Flood Warning, $+140\%$ disinformation spike, and $78\text{th}$-percentile AI labor threat) along with the top viral GDELT NGram news snippets in that window. It generates a concise, 3-bullet executive ``Situation Brief'' explaining \textit{why} the nowcast model predicts a turnout drop or party swing in plain natural language.
+    \item \textbf{Synthetic Data Augmentation \& Zero-Shot Disinformation Labeling:}
+    Because the static PolitiFact LIAR dataset covers historical claims, GenAI is used offline in batch mode to generate synthetic examples of modern disinformation narratives (e.g., fabricated polling-place closures or transit shutdown hoaxes) to augment the training set of our lightweight real-time NLP classifier.
+    \item \textbf{Development \& Engineering Acceleration:}
+    During implementation, LLM coding assistants (GitHub Copilot / Gemini) will be utilized to accelerate boilerplate development for asynchronous Python WebSocket producers, GDELT `.text.gz` parsing scripts, PySpark FIPS harmonization schemas, and Dockerfile multi-stage builds.
+\end{enumerate}
+
+% ============================================================================
+\section{Project Team and Responsibilities}
+% ============================================================================
+
+\subsection{Team Members}
+\begin{itemize}
+    \item \textbf{Maria Krawczyk} — Data Engineering, Batch Lakehouse Architecture \& NLP Developer
+    \item \textbf{Wojciech Grunwald} — Real-Time Streaming Infrastructure, Machine Learning (Offline CatBoost) \& Cloud DevOps Lead \& Geospatial Frontend Lead
+\end{itemize}
+
+\subsection{Allocation of Tasks and Responsibilities}
+Table \ref{tab:team_responsibilities} details the preliminary allocation of work packages and technical responsibilities across the project lifecycle.
+
+\newpage
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\begin{tabular}{p{3.2cm}p{4.8cm}p{4.8cm}p{2.2cm}}
+\toprule
+\textbf{Work Package} & \textbf{Maria Krawczyk (Responsibilities)} & \textbf{Wojciech Grunwald (Responsibilities)} & \textbf{Deliverable} \\ \midrule
+\textbf{WP1: Data Ingestion \& API Producers} & Build REST/GeoJSON polling producers for NOAA NWS alerts, Open-Meteo arrays, and GDELT Web NGrams (\texttt{.json.gz}) parsers. & Build WebSocket/SSE producers for Bluesky Jetstream v2, Wikimedia EventStreams, Amtraker v3, and MBTA transit feeds. & Containerized Python Producers \\ \addlinespace
+\textbf{WP2: Batch ETL \& Lakehouse (S3)} & Design Bronze/Silver/Gold Parquet schemas; harmonize MEDSL elections, BLS, AI Career Threat, and FHA datasets by 5-digit County FIPS in PySpark. & Configure Scaleway S3 bucket policies, \texttt{s3a://} connectors, and automated micro-batch archival sinks from Redpanda to S3. & Harmonized Gold Parquet Tables \\ \addlinespace
+\textbf{WP3: Stream Processing Pipeline} & Implement spatial R-tree GPS-to-FIPS lookup tables and 5-minute tumbling window aggregations for weather and transit stress metrics. & Deploy Redpanda broker and PyFlink/Spark Structured Streaming topology with event-time watermarks and state stores. & Real-Time Speed Layer \\ \addlinespace
+\textbf{WP4: Machine Learning (Offline Model)} & Fine-tune the offline NLP disinformation classifier (LIAR/FakeNewsNet $\rightarrow$ ONNX) for sub-millisecond stream inference. & Train and evaluate the offline 38-feature \texttt{CatBoostRegressor} on historical county swing/turnout data; calibrate counterfactual slider equations. & Trained ML Artifacts \& ONNX Pipeline \\ \addlinespace
+\textbf{WP5: Cloud Infrastructure \& UI} & Provision Scaleway instances, Docker Compose orchestration, FastAPI backend, and resource budget monitoring. & Build the Streamlit + \texttt{PyDeck} US Choropleth Map, 270 EV Progress Bar, What-If macro shock sliders, and GenAI Situation Brief integration. & Live ElectoralDrift US Platform \\ \bottomrule
+\end{tabular}
+\caption{Preliminary allocation of tasks, work packages, and responsibilities across project team members.}
+\label{tab:team_responsibilities}
+\end{table}
+
+\textbf{Note:} Some technical assumptions, data pipeline architectures, and feature engineering details outlined in this project plan may be subject to change during the actual implementation and empirical testing phase.
+% \bibliographystyle{plainnat} 
+% \bibliography{bibliotecs}
+
+\end{document}

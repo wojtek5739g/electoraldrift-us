@@ -1,0 +1,82 @@
+\section{Analytical Approach}
+
+\subsection{Planned Tasks}
+
+\begin{enumerate}
+\item \textbf{Model~1 -- County Baseline (Regression):} gradient boosting (CatBoost or LightGBM) predicting
+  the swing and turnout of every US county from the previous result and county structure. Trained on
+  2000--2020, tested on 2024; evaluated by mean absolute error of the margin, share of correctly called
+  counties and states, and electoral votes.
+\item \textbf{Model~2 -- Daily Early Votes (Count Regression):} Poisson or negative binomial regression of
+  daily ballots per registration party on weather, NWS alert features, the accident feature and calendar
+  features, compared
+  with gradient boosting with a Poisson loss. Metrics: Poisson deviance and mean absolute error of daily
+  counts, compared with a calendar-only baseline to show how much weather, alerts and accidents add. The
+  evaluation scheme is given in Section~\ref{sec:features}.
+\item \textbf{What-If Scenarios:} slider values replace the live inputs, Model~2 recomputes the expected
+  ballots per registration party for every county, and the resulting adjustment is added to the Model~1
+  baseline and summed by state.
+\item \textbf{Data Quality Monitoring:} row counts, missing values, value ranges and join coverage checked
+  after every load (already implemented as the sample-quality tests).
+\end{enumerate}
+
+\subsection{Batch and Stream Processing}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{|P{3.2cm}|L|L|}
+\hline
+\thead \textbf{Task} & \textbf{Batch} & \textbf{Stream} \\
+\hline
+\textbf{Model 1} & Training; baseline for every county loaded to PostgreSQL & -- \\
+\hline
+\textbf{Model 2} & Training on the daily NC panel (2016--2024) & Prediction every 60~s for counties with new events \\
+\hline
+\textbf{Accident feature} & Counts and baseline from US Accidents & Counts and baseline from DriveNC snapshots (same code) \\
+\hline
+\textbf{Alert features} & From the IEM archive (2016--2024 windows) & From live NWS polls (same code) \\
+\hline
+\textbf{Sliders} & -- & On-demand prediction in FastAPI \\
+\hline
+\textbf{Live features} & Re-processing of archived messages & $N$-minute windows every 60~s \\
+\hline
+\textbf{Data quality} & Checks after each batch load & Counts of late and duplicated messages \\
+\hline
+\end{tabularx}
+\caption{Use of batch and stream processing per task.}
+\end{table}
+
+\subsection{Presentation of Results}
+
+The results will be shown in the single-screen web application planned in PM1 (React + PyDeck):
+
+\begin{enumerate}
+\item \textbf{Choropleth Map:} counties and states coloured by the predicted margin, with layers for change
+  versus 2024, weather alerts, road events and accidents, and (optional) unemployment.
+\item \textbf{270-to-Win Bar:} the 93 electoral votes of the seven swing states (Pennsylvania, Georgia,
+  North Carolina, Michigan, Arizona, Wisconsin, Nevada) move with the predictions; other states keep their
+  2024 result.
+\item \textbf{What-If Sliders:} precipitation, wind, road-accident level and (optional) unemployment
+  change, for the whole country or one state; the map and bar update immediately.
+\item \textbf{Drill-Down Panel:} 2024 result, current prediction and live conditions for a state or county.
+\end{enumerate}
+
+\subsection{Limitations}
+
+\begin{enumerate}
+\item Slider results are correlational scenarios, not causal effects, and weather and accident effects
+  are expected to be small compared with the calendar.
+\item Effects learned in North Carolina are assumed to transfer to similar counties in other states.
+\item Model~2 predicts ballots by party of registration, not by the candidate chosen, so its effect on
+  the Democratic--Republican margin is an approximation, especially for unaffiliated voters.
+\item The relative accident feature makes the historical and live sources comparable, but the two periods
+  do not overlap, so this cannot be verified directly; the live baseline needs 28 days of DriveNC data.
+\item Weather in training is reconstructed (Open-Meteo historical archive), while live weather is a
+  forecast. The difference will be checked on the 2024 window against the Open-Meteo archive of past
+  forecasts, which starts in 2021--2022.
+\item Alerts are issued because of forecast rain and wind, so the alert features partly overlap with the
+  weather variables; their extra effect may be small and will be checked in the GLM.
+\item Forecast zones are renumbered over time; five coastal zones of 2016 (43 alert rows) have no
+  county mapping yet.
+\end{enumerate}
