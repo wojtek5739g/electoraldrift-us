@@ -25,6 +25,7 @@ import batch_census_acs  # noqa: E402
 import batch_county_centroids  # noqa: E402
 import batch_medsl  # noqa: E402
 import batch_nc_absentee  # noqa: E402
+import batch_nws_history  # noqa: E402
 import batch_ncdot_helene  # noqa: E402
 import batch_open_meteo  # noqa: E402
 import batch_us_accidents  # noqa: E402
@@ -48,7 +49,9 @@ STEPS = [
     ("open_meteo", batch_open_meteo.run),  # NC 2024 window
     *[(f"open_meteo_{y}", lambda a=a, b=b: batch_open_meteo.run("NC", a, b))
       for y, (a, b) in WINDOWS.items()],
+    ("nws_history", batch_nws_history.run),  # IEM archive, 2016-2024 windows
     ("nws_live", lambda: stream_nws_alerts.run(polls=2, interval=60)),
+    ("nws_daily", stream_nws_alerts.aggregate_daily),
     # roads (North Carolina): accidents history (US Accidents) + live (DriveNC), Helene case study
     ("us_accidents", batch_us_accidents.run),
     ("drivenc_live", lambda: stream_drivenc_events.run(polls=2, interval=60)),

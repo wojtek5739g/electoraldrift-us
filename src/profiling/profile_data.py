@@ -2,9 +2,13 @@
 
 For every CSV/JSONL file: row count, columns, dtypes, % missing, date range,
 number of unique values. Basis for "Description of Data Sets" and data quality tests.
+
+By default the existing report is updated: sections of files found now are replaced or added,
+sections of files that are not on this machine are kept. Use --fresh to rebuild it from scratch.
 """
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -16,7 +20,7 @@ REPORTS = ROOT / "reports"
 
 PATTERNS = [
     "bronze/medsl/*.csv", "bronze/medsl/*.tab", "bronze/census_acs/*.csv",
-    "reference/*.csv", "silver/*.csv",
+    "reference/*.csv", "silver/*.csv", "bronze/nws_history/*.csv",
     "bronze/nws_alerts/*.jsonl", "bronze/drivenc_events/*.jsonl",
 ]
 # outputs of sources postponed to Milestone 3 (disinformation) are not profiled
@@ -34,7 +38,7 @@ def load(p: Path) -> pd.DataFrame:
 
 def profile(p: Path) -> str:
     df = load(p)
-    lines = [f"## {p.relative_to(DATA)}", "",
+    lines = [f"## {p.relative_to(DATA).as_posix()}", "",
              f"- File size: {p.stat().st_size / 1e6:.2f} MB",
              f"- Rows: {len(df):,}", f"- Columns: {df.shape[1]}", "",
              "| column | dtype | % missing | unique | min | max |", "|---|---|---|---|---|---|"]
@@ -59,24 +63,46 @@ def profile(p: Path) -> str:
     return "\n".join(lines)
 
 
-def run() -> str:
+def read_sections(path: Path) -> dict[str, str]:
+    """Existing report -> {'## <file>': section text}, in the original order."""
+    if not path.exists():
+        return {}
+    sections, key, buf = {}, None, []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("## "):
+            if key:
+                sections[key] = "\n".join(buf).rstrip() + "\n"
+            key, buf = line.strip().replace("\\", "/"), [line]
+        elif key:
+            buf.append(line)
+    if key:
+        sections[key] = "\n".join(buf).rstrip() + "\n"
+    return sections
+
+
+def run(fresh: bool = False) -> str:
     REPORTS.mkdir(exist_ok=True)
-    parts = ["# Data profile (samples)", ""]
+    out = REPORTS / "data_profile.md"
+    sections = {} if fresh else read_sections(out)
+    n = 0
     for pat in PATTERNS:
         for p in sorted(DATA.glob(pat)):
             if p.name.startswith(SKIP_PREFIXES):
                 continue
+            key = f"## {p.relative_to(DATA).as_posix()}"
             try:
-                parts.append(profile(p))
+                sections[key] = profile(p)
                 print("OK  ", p.relative_to(DATA))
             except Exception as e:  # noqa: BLE001
-                parts.append(f"## {p.relative_to(DATA)}\n\nProfiling error: {e}\n")
+                sections[key] = f"{key}\n\nProfiling error: {e}\n"
                 print("FAIL", p.relative_to(DATA), e, file=sys.stderr)
-    out = REPORTS / "data_profile.md"
-    out.write_text("\n".join(parts), encoding="utf-8")
-    print("Saved", out)
+            n += 1
+    out.write_text("\n".join(["# Data profile (samples)", "", *sections.values()]), encoding="utf-8")
+    print(f"Saved {out} ({n} files profiled now, {len(sections)} sections in total)")
     return str(out)
 
 
 if __name__ == "__main__":
-    run()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--fresh", action="store_true", help="rebuild the report, dropping sections of missing files")
+    run(ap.parse_args().fresh)
