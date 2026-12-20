@@ -107,9 +107,9 @@
 
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
-| county_fips | object | 0.0 | 3,222 |  |  |
-| state | object | 0.0 | 52 |  |  |
-| name | object | 0.0 | 1,960 |  |  |
+| county_fips | str | 0.0 | 3,222 |  |  |
+| state | str | 0.0 | 52 |  |  |
+| name | str | 0.0 | 1,960 |  |  |
 | lat | float64 | 0.0 | 3,221 | 17.95 | 69.45 |
 | lon | float64 | 0.0 | 3,222 | -164.2 | 179.6 |
 | land_sqmi | float64 | 0.0 | 3,218 | 2.046 | 1.458e+05 |
@@ -492,3 +492,310 @@
 | PlannedEndDate | object | 1.6 | 233 | 2026-11-23 00:00:00 | 2032-08-01 21:00:00 |
 | LastUpdated | object | 0.0 | 670 | 2026-05-11 15:16:42 | 2026-11-22 23:23:37 |
 | county_fips | int64 | 0.0 | 74 | 3.7e+04 | 3.72e+04 |
+
+## reference/nws_zone_county.csv
+
+- File size: 0.14 MB
+- Rows: 5,266
+- Columns: 3
+
+| column | dtype | % missing | unique | min | max |
+|---|---|---|---|---|---|
+| ugc | str | 0.0 | 4,288 |  |  |
+| county_fips | str | 0.0 | 3,270 |  |  |
+| source | str | 0.0 | 2 |  |  |
+
+## silver/nc_alerts_daily_live.csv
+
+- File size: 0.00 MB
+- Rows: 100
+- Columns: 13
+
+| column | dtype | % missing | unique | min | max |
+|---|---|---|---|---|---|
+| county_fips | str | 0.0 | 100 |  |  |
+| date | str | 0.0 | 1 | 2026-11-23 00:00:00 | 2026-11-23 00:00:00 |
+| n_warnings | int64 | 0.0 | 1 | 0 | 0 |
+| n_watches | int64 | 0.0 | 1 | 0 | 0 |
+| n_advisories | int64 | 0.0 | 2 | 0 | 1 |
+| max_significance | int64 | 0.0 | 2 | 0 | 1 |
+| flood_alert | int64 | 0.0 | 2 | 0 | 1 |
+| wind_alert | int64 | 0.0 | 1 | 0 | 0 |
+| winter_alert | int64 | 0.0 | 1 | 0 | 0 |
+| tropical_alert | int64 | 0.0 | 1 | 0 | 0 |
+| heat_alert | int64 | 0.0 | 1 | 0 | 0 |
+| storm_alert | int64 | 0.0 | 1 | 0 | 0 |
+| fog_alert | int64 | 0.0 | 2 | 0 | 1 |
+
+## bronze/nws_history/NC_2016-09-23_2016-11-08.csv
+
+- File size: 0.35 MB
+- Rows: 1,848
+- Columns: 27
+
+| column | dtype | % missing | unique | min | max |
+|---|---|---|---|---|---|
+| wfo | str | 0.0 | 8 |  |  |
+| utc_issue | str | 0.0 | 450 |  |  |
+| utc_expire | str | 0.0 | 496 |  |  |
+| utc_prodissue | str | 0.0 | 469 |  |  |
+| utc_init_expire | int64 | 0.0 | 368 | 2.016e+11 | 2.016e+11 |
+| phenomena | str | 0.0 | 17 |  |  |
+| gtype | str | 0.0 | 2 |  |  |
+| significance | str | 0.0 | 4 |  |  |
+| eventid | int64 | 0.0 | 171 | 1 | 1014 |
+| status | str | 0.0 | 7 |  |  |
+| ugc | str | 16.8 | 199 |  |  |
+| area2d | float64 | 0.0 | 427 | 22.8 | 3.349e+04 |
+| utc_updated | str | 0.0 | 643 | 2016-09-20 01:19:00 | 2016-11-09 17:40:00 |
+| hvtec_nwsli | str | 45.3 | 37 |  |  |
+| hvtec_severity | str | 45.3 | 6 |  |  |
+| hvtec_cause | str | 45.3 | 3 |  |  |
+| hvtec_record | str | 45.3 | 4 |  |  |
+| is_emergency | bool | 0.0 | 2 | 0 | 1 |
+| utc_polygon_begin | str | 83.2 | 307 |  |  |
+| utc_polygon_end | str | 83.2 | 282 |  |  |
+| windtag | float64 | 96.8 | 5 | 34 | 70 |
+| hailtag | float64 | 96.2 | 7 | 0 | 2 |
+| tornadotag | str | 99.3 | 2 |  |  |
+| damagetag | float64 | 100.0 | 0 |  |  |
+| product_id | str | 0.0 | 437 |  |  |
+| fcster | str | 27.7 | 72 |  |  |
+| vtec_year | int64 | 0.0 | 1 | 2016 | 2016 |
+
+## bronze/nws_alerts/alerts_20261123_125542.jsonl
+
+- File size: 0.52 MB
+- Rows: 910
+- Columns: 13
+
+| column | dtype | % missing | unique | min | max |
+|---|---|---|---|---|---|
+| polled_at | datetime64[us, UTC] | 0.0 | 2 | 2026-11-23 11:55:42 | 2026-11-23 11:56:43 |
+| id | str | 0.0 | 462 |  |  |
+| event | str | 0.0 | 28 |  |  |
+| severity | str | 0.0 | 4 |  |  |
+| urgency | str | 0.0 | 5 |  |  |
+| effective | str | 0.0 | 119 |  |  |
+| onset | str | 0.2 | 136 | 2026-11-19 01:00:00 | 2026-11-28 02:00:00 |
+| ends | str | 5.7 | 91 |  |  |
+| expires | str | 0.0 | 87 | 2026-11-19 13:00:00 | 2026-11-27 22:15:00 |
+| vtec | object | 0.0 | 386 |  |  |
+| ugc | object | 0.0 | 292 |  |  |
+| county_fips | object | 0.0 | 285 |  |  |
+| area_desc | str | 0.0 | 292 |  |  |
+
+## silver/nc_alerts_election_windows.csv
+
+- File size: 0.85 MB
+- Rows: 18,800
+- Columns: 14
+
+| column | dtype | % missing | unique | min | max |
+|---|---|---|---|---|---|
+| county_fips | str | 0.0 | 100 |  |  |
+| date | str | 0.0 | 188 | 2016-09-23 00:00:00 | 2024-11-05 00:00:00 |
+| n_warnings | int64 | 0.0 | 10 | 0 | 10 |
+| n_watches | int64 | 0.0 | 5 | 0 | 4 |
+| n_advisories | int64 | 0.0 | 5 | 0 | 4 |
+| max_significance | int64 | 0.0 | 4 | 0 | 3 |
+| flood_alert | int64 | 0.0 | 2 | 0 | 1 |
+| wind_alert | int64 | 0.0 | 2 | 0 | 1 |
+| winter_alert | int64 | 0.0 | 1 | 0 | 0 |
+| tropical_alert | int64 | 0.0 | 2 | 0 | 1 |
+| heat_alert | int64 | 0.0 | 1 | 0 | 0 |
+| storm_alert | int64 | 0.0 | 2 | 0 | 1 |
+| fog_alert | int64 | 0.0 | 2 | 0 | 1 |
+| election | int64 | 0.0 | 4 | 2016 | 2024 |
+
+## silver/nc_alerts_events.csv
+
+- File size: 0.33 MB
+- Rows: 3,983
+- Columns: 9
+
+| column | dtype | % missing | unique | min | max |
+|---|---|---|---|---|---|
+| county_fips | str | 0.0 | 100 |  |  |
+| office | str | 0.0 | 8 |  |  |
+| phenom | str | 0.0 | 12 |  |  |
+| sig | str | 0.0 | 3 |  |  |
+| etn | int64 | 0.0 | 256 | 1 | 1028 |
+| start | str | 0.0 | 1,092 |  |  |
+| end | str | 0.0 | 1,135 |  |  |
+| group | str | 0.0 | 5 |  |  |
+| election | int64 | 0.0 | 4 | 2016 | 2024 |
+
+## bronze/nws_history/NC_2020-09-18_2020-11-03.csv
+
+- File size: 0.31 MB
+- Rows: 1,667
+- Columns: 27
+
+| column | dtype | % missing | unique | min | max |
+|---|---|---|---|---|---|
+| wfo | str | 0.0 | 7 |  |  |
+| utc_issue | str | 0.0 | 334 |  |  |
+| utc_expire | str | 0.0 | 366 |  |  |
+| utc_prodissue | str | 0.0 | 379 |  |  |
+| utc_init_expire | int64 | 0.0 | 262 | 2.02e+11 | 2.02e+11 |
+| phenomena | str | 0.0 | 16 |  |  |
+| gtype | str | 0.0 | 2 |  |  |
+| significance | str | 0.0 | 4 |  |  |
+| eventid | int64 | 0.0 | 183 | 1 | 1028 |
+| status | str | 0.0 | 7 |  |  |
+| ugc | str | 10.3 | 195 |  |  |
+| area2d | float64 | 0.0 | 299 | 17.56 | 1.538e+04 |
+| utc_updated | str | 0.0 | 477 | 2020-09-15 23:47:00 | 2020-11-03 14:01:00 |
+| hvtec_nwsli | str | 70.1 | 23 |  |  |
+| hvtec_severity | str | 70.1 | 4 |  |  |
+| hvtec_cause | str | 70.1 | 2 |  |  |
+| hvtec_record | str | 70.1 | 3 |  |  |
+| is_emergency | bool | 0.0 | 1 | 0 | 0 |
+| utc_polygon_begin | str | 89.7 | 168 |  |  |
+| utc_polygon_end | str | 89.7 | 164 |  |  |
+| windtag | float64 | 97.9 | 6 | 34 | 80 |
+| hailtag | float64 | 96.9 | 4 | 0 | 1.25 |
+| tornadotag | str | 98.5 | 2 |  |  |
+| damagetag | str | 99.9 | 1 |  |  |
+| product_id | str | 0.0 | 369 |  |  |
+| fcster | str | 37.4 | 70 |  |  |
+| vtec_year | int64 | 0.0 | 1 | 2020 | 2020 |
+
+## bronze/nws_history/NC_2022-09-23_2022-11-08.csv
+
+- File size: 0.22 MB
+- Rows: 1,185
+- Columns: 27
+
+| column | dtype | % missing | unique | min | max |
+|---|---|---|---|---|---|
+| wfo | str | 0.0 | 7 |  |  |
+| utc_issue | str | 0.0 | 198 |  |  |
+| utc_expire | str | 0.0 | 212 |  |  |
+| utc_prodissue | str | 0.0 | 217 |  |  |
+| utc_init_expire | int64 | 0.0 | 142 | 2.022e+11 | 2.022e+11 |
+| phenomena | str | 0.0 | 18 |  |  |
+| gtype | str | 0.0 | 2 |  |  |
+| significance | str | 0.0 | 4 |  |  |
+| eventid | int64 | 0.0 | 110 | 1 | 1009 |
+| status | str | 0.0 | 7 |  |  |
+| ugc | str | 4.6 | 195 |  |  |
+| area2d | float64 | 0.0 | 190 | 24.79 | 1.32e+04 |
+| utc_updated | str | 0.0 | 262 | 2022-09-22 19:19:00 | 2022-11-11 19:31:00 |
+| hvtec_nwsli | str | 81.9 | 3 |  |  |
+| hvtec_severity | str | 81.9 | 3 |  |  |
+| hvtec_cause | str | 81.9 | 2 |  |  |
+| hvtec_record | str | 81.9 | 2 |  |  |
+| is_emergency | bool | 0.0 | 1 | 0 | 0 |
+| utc_polygon_begin | str | 95.4 | 54 |  |  |
+| utc_polygon_end | str | 95.4 | 50 |  |  |
+| windtag | float64 | 98.3 | 4 | 34 | 60 |
+| hailtag | float64 | 97.8 | 5 | 0 | 1.5 |
+| tornadotag | str | 99.5 | 1 |  |  |
+| damagetag | str | 99.8 | 1 |  |  |
+| product_id | str | 0.0 | 223 |  |  |
+| fcster | str | 57.6 | 40 |  |  |
+| vtec_year | int64 | 0.0 | 1 | 2022 | 2022 |
+
+## bronze/nws_history/NC_2024-09-20_2024-11-05.csv
+
+- File size: 0.38 MB
+- Rows: 2,009
+- Columns: 27
+
+| column | dtype | % missing | unique | min | max |
+|---|---|---|---|---|---|
+| wfo | str | 0.0 | 8 |  |  |
+| utc_issue | str | 0.0 | 550 |  |  |
+| utc_expire | str | 0.0 | 546 |  |  |
+| utc_prodissue | str | 0.0 | 582 |  |  |
+| utc_init_expire | int64 | 0.0 | 374 | 2.024e+11 | 2.024e+11 |
+| phenomena | str | 0.0 | 17 |  |  |
+| gtype | str | 0.0 | 2 |  |  |
+| significance | str | 0.0 | 4 |  |  |
+| eventid | int64 | 0.0 | 201 | 1 | 1009 |
+| status | str | 0.0 | 6 |  |  |
+| ugc | str | 19.2 | 215 |  |  |
+| area2d | float64 | 0.0 | 492 | 22.66 | 2.682e+04 |
+| utc_updated | str | 0.0 | 785 | 2024-09-16 19:37:00 | 2024-11-05 17:55:00 |
+| hvtec_nwsli | str | 53.5 | 40 |  |  |
+| hvtec_severity | str | 53.5 | 6 |  |  |
+| hvtec_cause | str | 53.5 | 3 |  |  |
+| hvtec_record | str | 53.5 | 4 |  |  |
+| is_emergency | bool | 0.0 | 2 | 0 | 1 |
+| utc_polygon_begin | str | 80.8 | 363 |  |  |
+| utc_polygon_end | str | 80.8 | 353 |  |  |
+| windtag | float64 | 98.2 | 4 | 34 | 60 |
+| hailtag | float64 | 95.8 | 5 | 0 | 1.25 |
+| tornadotag | str | 97.1 | 2 |  |  |
+| damagetag | str | 97.2 | 2 |  |  |
+| product_id | str | 0.0 | 565 |  |  |
+| fcster | str | 19.5 | 79 |  |  |
+| vtec_year | int64 | 0.0 | 1 | 2024 | 2024 |
+
+## bronze/nws_alerts/alerts_20261123_130603.jsonl
+
+- File size: 0.25 MB
+- Rows: 447
+- Columns: 13
+
+| column | dtype | % missing | unique | min | max |
+|---|---|---|---|---|---|
+| polled_at | datetime64[us, UTC] | 0.0 | 1 | 2026-11-23 12:06:03 | 2026-11-23 12:06:03 |
+| id | str | 0.0 | 447 |  |  |
+| event | str | 0.0 | 28 |  |  |
+| severity | str | 0.0 | 4 |  |  |
+| urgency | str | 0.0 | 5 |  |  |
+| effective | str | 0.0 | 115 |  |  |
+| onset | str | 0.2 | 133 | 2026-11-19 01:00:00 | 2026-11-28 02:00:00 |
+| ends | str | 5.8 | 87 |  |  |
+| expires | str | 0.0 | 82 | 2026-11-19 13:00:00 | 2026-11-27 22:15:00 |
+| vtec | object | 0.0 | 378 |  |  |
+| ugc | object | 0.0 | 285 |  |  |
+| county_fips | object | 0.0 | 278 |  |  |
+| area_desc | str | 0.0 | 285 |  |  |
+
+## bronze/nws_alerts/alerts_20261123_130626.jsonl
+
+- File size: 0.25 MB
+- Rows: 447
+- Columns: 13
+
+| column | dtype | % missing | unique | min | max |
+|---|---|---|---|---|---|
+| polled_at | datetime64[us, UTC] | 0.0 | 1 | 2026-11-23 12:06:26 | 2026-11-23 12:06:26 |
+| id | str | 0.0 | 447 |  |  |
+| event | str | 0.0 | 28 |  |  |
+| severity | str | 0.0 | 4 |  |  |
+| urgency | str | 0.0 | 5 |  |  |
+| effective | str | 0.0 | 115 |  |  |
+| onset | str | 0.2 | 133 | 2026-11-19 01:00:00 | 2026-11-28 02:00:00 |
+| ends | str | 5.8 | 87 |  |  |
+| expires | str | 0.0 | 82 | 2026-11-19 13:00:00 | 2026-11-27 22:15:00 |
+| vtec | object | 0.0 | 378 |  |  |
+| ugc | object | 0.0 | 285 |  |  |
+| county_fips | object | 0.0 | 278 |  |  |
+| area_desc | str | 0.0 | 285 |  |  |
+
+## bronze/nws_alerts/alerts_20261123_130735.jsonl
+
+- File size: 0.51 MB
+- Rows: 894
+- Columns: 13
+
+| column | dtype | % missing | unique | min | max |
+|---|---|---|---|---|---|
+| polled_at | datetime64[us, UTC] | 0.0 | 2 | 2026-11-23 12:07:35 | 2026-11-23 12:08:36 |
+| id | str | 0.0 | 447 |  |  |
+| event | str | 0.0 | 28 |  |  |
+| severity | str | 0.0 | 4 |  |  |
+| urgency | str | 0.0 | 5 |  |  |
+| effective | str | 0.0 | 115 |  |  |
+| onset | str | 0.2 | 133 | 2026-11-19 01:00:00 | 2026-11-28 02:00:00 |
+| ends | str | 5.8 | 87 |  |  |
+| expires | str | 0.0 | 82 | 2026-11-19 13:00:00 | 2026-11-27 22:15:00 |
+| vtec | object | 0.0 | 378 |  |  |
+| ugc | object | 0.0 | 285 |  |  |
+| county_fips | object | 0.0 | 278 |  |  |
+| area_desc | str | 0.0 | 285 |  |  |
