@@ -23,9 +23,11 @@ from common import BRONZE, REPORTS, SILVER, download, get_logger, make_session
 SOURCE = "nc_voter_history"
 URL = "https://s3.amazonaws.com/dl.ncsbe.gov/data/ncvhis_Statewide.zip"
 ELECTIONS = {"11/08/2016": 2016, "11/03/2020": 2020, "11/08/2022": 2022, "11/05/2024": 2024}
-# Methods counted as voting ON election day. Checked against reports/nc_voter_history_methods.md;
-# early in-person ("ONESTOP"/"EARLY") and mail ballots are already in the absentee files.
-ELECTION_DAY_METHODS = {"IN-PERSON", "IN-PERSON ELECTION DAY", "CURBSIDE", "ELECTION DAY"}
+# Methods counted as voting ON election day (labels checked in reports/nc_voter_history_methods.md, Dec 2026).
+# Early in-person ("ABSENTEE ONESTOP" until 2022, "EARLY VOTING IN-PERSON" from 2024), curbside and mail
+# ballots are already in the absentee files. PROVISIONAL and TRANSFER (~2% of election-day voters) are
+# left out: they cannot be split reliably between early voting and election day.
+ELECTION_DAY_METHODS = {"ELECTION DAY IN-PERSON", "ELECTION DAY CURBSIDE"}
 PARTIES = ("DEM", "REP", "UNA")
 NEEDED = ["election_lbl", "voting_method", "voted_party_cd", "voted_county_desc"]
 log = get_logger(SOURCE)
