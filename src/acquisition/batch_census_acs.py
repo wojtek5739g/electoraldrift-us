@@ -2,7 +2,7 @@
 
 API:    https://api.census.gov/data/{year}/acs/acs5  (free API key REQUIRED, env var CENSUS_API_KEY;
         sign up at https://api.census.gov/data/key_signup.html)
-Years:  2012, 2016, 2020, 2024 by default (presidential election years). The education table
+Years:  2012-2024, every second release by default (see DEFAULT_YEARS). The education table
         A vintage is a reference period. A historical model may only use estimates
         already published on its forecast date. Earlier cycles without an eligible
         vintage require a reduced feature set or exclusion from the ACS model.
@@ -39,7 +39,17 @@ VARIABLES = {
     "B08301_010E": "commuters_public_transit",
     "B23025_003E": "civilian_labor_force",
     "B23025_005E": "unemployed",
+    # race / ethnicity (Hispanic or Latino origin by race) - added in Milestone 3 for Model 1
+    "B03002_001E": "race_total",
+    "B03002_003E": "white_nonhispanic",
+    "B03002_004E": "black_nonhispanic",
+    "B03002_012E": "hispanic",
 }
+# Releases downloaded by default. Each election uses the newest release PUBLISHED BEFORE it
+# (5-year releases come out in December of the following year): 2016 -> 2014, 2020 -> 2018,
+# 2022 -> 2020 (out in March 2022), 2024 -> 2022, nowcast ("today") -> 2024.
+# 2010 and earlier lack table B15003 (education), so they are not used.
+DEFAULT_YEARS = (2012, 2014, 2016, 2018, 2020, 2022, 2024)
 
 # Census "annotation" codes returned instead of an estimate
 # (https://www.census.gov/data/developers/data-sets/acs-1year/notes-on-acs-estimate-and-annotation-values.html)
@@ -89,7 +99,7 @@ def fetch_year(year: int, session) -> pd.DataFrame | None:
     return df
 
 
-def run(years=(2012, 2016, 2020, 2024)) -> list[str]:
+def run(years=DEFAULT_YEARS) -> list[str]:
     if not os.environ.get("CENSUS_API_KEY"):
         log.error("Census API requires a key ('Missing Key' response). Get a free key at "
                   "https://api.census.gov/data/key_signup.html and set it, in PowerShell: "
@@ -110,7 +120,7 @@ def run(years=(2012, 2016, 2020, 2024)) -> list[str]:
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--years", nargs="+", type=int, default=[2012, 2016, 2020, 2024])
+    p.add_argument("--years", nargs="+", type=int, default=list(DEFAULT_YEARS))
     p.add_argument("--silver-only", action="store_true",
                    help="only rebuild Silver tables from saved Bronze CSVs (no API key needed)")
     a = p.parse_args()
