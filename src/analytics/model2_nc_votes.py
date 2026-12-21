@@ -1,13 +1,19 @@
 """Model 2 - daily early ballots in North Carolina per county, day and registration party.
 
 Two parts:
-  1. Prediction (LightGBM, Poisson loss), evaluated with leave-one-election-out cross-validation:
+  1. Prediction (LightGBM, Poisson loss) - benchmark, evaluated with leave-one-election-out CV:
        A  calendar        - calendar + county/party scale + county structure (baseline)
        B  + weather       - A + precipitation, wind, temperature
+       D  + alerts        - B + NWS alerts in effect during voting hours (IEM archive)
        C  + accidents     - B + road accidents (2016-2022 only: no accident data for 2024)
-     Each model is compared with A on the same folds, which shows what weather/accidents add.
-  2. Effect sizes (Poisson GLM with county x party x election and election x day fixed effects,
-     standard errors clustered by county). The incidence-rate ratios are used by the what-if sliders.
+     Every variant is compared with A, and D and C also with B, on the same folds and rows
+     (C vs B is fitted on 2016-2022 only, so the accident comparison is fair).
+  2. Effect sizes (Poisson GLM) - the model used by the application:
+       early days     offset log mean of county x party x election, election x day fixed effects;
+                      weather, weather + alerts, weather + accidents, and weather per party
+       election day   offset log mean daily in-person early ballots of county x party x election,
+                      election and county x party fixed effects (2020, 2022, 2024: NC voter history)
+     Standard errors are clustered by county. The incidence-rate ratios drive the nowcast and sliders.
 
 Outputs
   reports/model2_metrics.md, reports/model2_metrics.json, reports/figures/model2/*.png,
@@ -42,9 +48,17 @@ CONTEXT = ["party_code", "log_scale", "log_pop", "median_age", "pct_bachelor_plu
 WEATHER = ["precipitation_sum", "snowfall_sum", "temperature_2m_max", "temperature_2m_min",
            "wind_gusts_10m_max"]
 ACCIDENTS = ["accidents_rel", "accidents_severe"]
+ALERTS = ["n_warnings", "n_watches", "n_advisories", "max_significance", "flood_alert", "wind_alert",
+          "tropical_alert", "storm_alert", "fog_alert"]
 VARIANTS = {"A_calendar": CALENDAR + CONTEXT,
             "B_weather": CALENDAR + CONTEXT + WEATHER,
+            "D_alerts": CALENDAR + CONTEXT + WEATHER + ALERTS,
             "C_accidents": CALENDAR + CONTEXT + WEATHER + ACCIDENTS}
+# variants each one is compared with on identical folds and rows
+COMPARE = {"B_weather": ["A_calendar"], "D_alerts": ["A_calendar", "B_weather"],
+           "C_accidents": ["A_calendar", "B_weather"]}
+GAIN_COL = {"A_calendar": "gain_vs_calendar_pct", "B_weather": "gain_vs_weather_pct"}
+PARTIES = ["DEM", "REP", "UNA", "OTHER"]
 PARTY_CODE = {"DEM": 0, "REP": 1, "UNA": 2, "OTHER": 3}
 PARAMS = dict(objective="poisson", learning_rate=0.05, num_leaves=31, min_data_in_leaf=50,
               feature_fraction=0.9, bagging_fraction=0.8, bagging_freq=1, lambda_l2=1.0,
@@ -63,6 +77,11 @@ def load() -> pd.DataFrame:
     df = pd.read_csv(GOLD / "model2_nc_daily.csv", dtype={"county_fips": str})
     df["party_code"] = df.party.map(PARTY_CODE)
     return df
+
+
+def load_election_day() -> pd.DataFrame | None:
+    path = GOLD / "model2_nc_election_day.csv"
+    return pd.read_csv(path, dtype={"county_fips": str}) if path.exists() else None
 
 
 def add_scale(train: pd.DataFrame, test: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -116,12 +135,12 @@ def cross_validate(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
             model = lgb.LGBMRegressor(**PARAMS).fit(train[feats], train.n_ballots)
             test["pred"] = model.predict(test[feats])
             m = metrics(test, "pred")
-            # same-fold calendar baseline, so B and C are compared on identical rows
-            if name != "A_calendar":
-                base = lgb.LGBMRegressor(**PARAMS).fit(train[VARIANTS["A_calendar"]], train.n_ballots)
-                test["pred_base"] = base.predict(test[VARIANTS["A_calendar"]])
+            # same-fold, same-row reference models (C vs B uses 2016-2022 for both: a fair comparison)
+            for ref in COMPARE.get(name, []):
+                base = lgb.LGBMRegressor(**PARAMS).fit(train[VARIANTS[ref]], train.n_ballots)
+                test["pred_base"] = base.predict(test[VARIANTS[ref]])
                 b = metrics(test, "pred_base")
-                m["deviance_gain_vs_calendar_pct"] = 100 * (b["cal_poisson_deviance"] - m["cal_poisson_deviance"]) / b["cal_poisson_deviance"]
+                m[GAIN_COL[ref]] = 100 * (b["cal_poisson_deviance"] - m["cal_poisson_deviance"]) / b["cal_poisson_deviance"]
             rows.append({"variant": name, "holdout": int(holdout), **m})
             preds.append(test[["election", "county_fips", "date", "party", "n_ballots", "pred"]]
                          .assign(variant=name))
@@ -151,42 +170,94 @@ def fit_final(df: pd.DataFrame) -> None:
 
 
 # ------------------------------------------------------------------------ 2. effects
-def effects(df: pd.DataFrame) -> pd.DataFrame:
-    """Poisson GLM: weather/accident effects within the same day, across counties.
+W3 = ["precip_10mm", "gust_10kmh", "temp_10c"]
+ALERT_X = ["warning_any", "advisory_any", "flood_alert", "wind_alert"]
 
-    log E[ballots] = offset(log mean of county x party x election) + election x day effect + b * X
+
+def prepare(d: pd.DataFrame) -> pd.DataFrame:
+    d = d.copy()
+    d["precip_10mm"] = d.precipitation_sum / 10
+    d["gust_10kmh"] = d.wind_gusts_10m_max / 10
+    d["temp_10c"] = d.temperature_2m_max / 10
+    if "accidents_rel" in d:
+        d["accidents_rel_c"] = d.accidents_rel.clip(upper=5)
+    d["warning_any"] = (d.n_warnings > 0).astype(float)
+    d["advisory_any"] = (d.n_advisories > 0).astype(float)
+    return d
+
+
+def usable(d: pd.DataFrame, xs: list[str], min_nonzero: int = 30) -> list[str]:
+    """Binary alert indicators that are almost never on cannot be estimated: leave them out."""
+    keep = []
+    for x in xs:
+        if x in W3 or x == "accidents_rel_c" or (d[x] != 0).sum() >= min_nonzero:
+            keep.append(x)
+    return keep
+
+
+def glm(y: pd.Series, X: pd.DataFrame, offset: pd.Series, groups) -> sm.GLM:
+    X = sm.add_constant(X.reset_index(drop=True))
+    return sm.GLM(y.reset_index(drop=True), X, family=sm.families.Poisson(),
+                  offset=offset.reset_index(drop=True)).fit(
+        cov_type="cluster", cov_kwds={"groups": pd.factorize(pd.Series(groups).reset_index(drop=True))[0]})
+
+
+def collect(res, xs, label, scope, n) -> list[dict]:
+    out = []
+    for x in xs:
+        b, se = res.params[x], res.bse[x]
+        out.append({"scope": scope, "model": label, "feature": x, "coef": b, "se": se, "irr": np.exp(b),
+                    "irr_low": np.exp(b - 1.96 * se), "irr_high": np.exp(b + 1.96 * se),
+                    "p_value": res.pvalues[x], "n_rows": n})
+    return out
+
+
+def early_effects(df: pd.DataFrame) -> list[dict]:
+    """Early days: log E[ballots] = offset(log mean of county x party x election) + election x day effect + b*X.
+
     Only days with in-person voting open (where weather can plausibly matter for turnout).
     """
     out = []
-    specs = {"weather (2016-2024)": (df, ["precip_10mm", "gust_10kmh", "temp_10c"]),
-             "weather + accidents (2016-2022)": (df[df.has_accident_data == 1],
-                                                 ["precip_10mm", "gust_10kmh", "temp_10c", "accidents_rel_c"])}
+    specs = {"weather (2016-2024)": (df, W3),
+             "weather + alerts (2016-2024)": (df, W3 + ALERT_X),
+             "weather + accidents (2016-2022)": (df[df.has_accident_data == 1], W3 + ["accidents_rel_c"])}
+    specs.update({f"weather, {p} voters (2016-2024)": (df[df.party == p], W3) for p in PARTIES})
     for label, (data, xs) in specs.items():
-        d = data[data.one_stop_open == 1].copy()
-        d["precip_10mm"] = d.precipitation_sum / 10
-        d["gust_10kmh"] = d.wind_gusts_10m_max / 10
-        d["temp_10c"] = d.temperature_2m_max / 10
-        d["accidents_rel_c"] = d.accidents_rel.clip(upper=5)
+        d = prepare(data[data.one_stop_open == 1])
         grp = d.groupby(["county_fips", "party", "election"]).n_ballots.transform("mean")
-        d = d[grp > 0]
-        offset = np.log(grp[grp > 0])
-        # election x day fixed effects removed by including them as dummies
-        ed = pd.get_dummies(d.election.astype(str) + "_" + d.date, drop_first=True, dtype=float)
+        d, offset = d[grp > 0], np.log(grp[grp > 0])
+        xs = usable(d, xs)
+        ed = pd.get_dummies(d.election.astype(str) + "_" + d.date.astype(str), drop_first=True, dtype=float)
         X = pd.concat([d[xs].reset_index(drop=True), ed.reset_index(drop=True)], axis=1)
-        X = sm.add_constant(X)
-        res = sm.GLM(d.n_ballots.reset_index(drop=True), X, family=sm.families.Poisson(),
-                     offset=offset.reset_index(drop=True)).fit(
-            cov_type="cluster", cov_kwds={"groups": pd.factorize(d.county_fips)[0]})
-        for x in xs:
-            b, se = res.params[x], res.bse[x]
-            out.append({"model": label, "feature": x, "coef": b, "se": se, "irr": np.exp(b),
-                        "irr_low": np.exp(b - 1.96 * se), "irr_high": np.exp(b + 1.96 * se),
-                        "p_value": res.pvalues[x], "n_rows": len(d)})
-    return pd.DataFrame(out)
+        out += collect(glm(d.n_ballots, X, offset, d.county_fips), xs, label, "early", len(d))
+    return out
+
+
+def election_day_effects(df: pd.DataFrame, ed: pd.DataFrame) -> list[dict]:
+    """Election day: log E[voters] = offset(log mean daily in-person early ballots, same county x party x
+    election) + election effect + county x party effect + b*X.
+
+    The county x party effect absorbs how much a county votes on election day rather than early, so the
+    weather effect comes from how the same county's election day differs between elections.
+    """
+    early = df[df.one_stop_open == 1].groupby(["county_fips", "party", "election"]).n_in_person.mean()
+    d = prepare(ed).join(early.rename("early_mean"), on=["county_fips", "party", "election"])
+    d = d[(d.early_mean > 0) & d.precipitation_sum.notna()]
+    offset = np.log(d.early_mean)
+    fe = pd.concat([pd.get_dummies(d.election.astype(str), prefix="e", drop_first=True, dtype=float),
+                    pd.get_dummies(d.county_fips + "_" + d.party, prefix="cp", drop_first=True, dtype=float)], axis=1)
+    out = []
+    for label, xs in {"weather, election day (2020-2024)": W3,
+                      "weather + alerts, election day (2020-2024)": W3 + ALERT_X}.items():
+        xs = usable(d, xs, min_nonzero=40)
+        X = pd.concat([d[xs].reset_index(drop=True), fe.reset_index(drop=True)], axis=1)
+        out += collect(glm(d.n_ballots, X, offset, d.county_fips), xs, label, "election_day", len(d))
+    return out
 
 
 LABELS = {"precip_10mm": "+10 mm rain", "gust_10kmh": "+10 km/h gusts", "temp_10c": "+10 °C max temp.",
-          "accidents_rel_c": "+1 accidents_rel"}
+          "accidents_rel_c": "+1 accidents_rel", "warning_any": "any NWS warning",
+          "advisory_any": "any NWS advisory", "flood_alert": "flood alert", "wind_alert": "wind alert"}
 
 
 # ------------------------------------------------------------------------ figures
@@ -214,19 +285,19 @@ def plot_statewide(preds: pd.DataFrame) -> None:
     save(fig, "fig_m2_statewide_daily.png")
 
 
-def plot_effects(eff: pd.DataFrame) -> None:
-    fig, ax = plt.subplots(figsize=(7, 3.8))
+def plot_effects(eff: pd.DataFrame, name: str, title: str) -> None:
+    fig, ax = plt.subplots(figsize=(8, 0.42 * len(eff) + 1.2))
     y = np.arange(len(eff))[::-1]
-    colors = ["#4C72B0" if m.startswith("weather (") else "#C44E52" for m in eff.model]
-    for yi, (_, r), c in zip(y, eff.iterrows(), colors):
+    models = list(dict.fromkeys(eff.model))
+    palette = ["#4C72B0", "#DD8452", "#55A868", "#C44E52", "#8172B3", "#937860", "#DA8BC3", "#8C8C8C"]
+    for yi, (_, r) in zip(y, eff.iterrows()):
         ax.errorbar(100 * (r.irr - 1), yi, xerr=[[100 * (r.irr - r.irr_low)], [100 * (r.irr_high - r.irr)]],
-                    fmt="o", color=c, capsize=3)
+                    fmt="o", color=palette[models.index(r.model) % len(palette)], capsize=3)
     ax.axvline(0, color="grey", lw=0.8)
-    ax.set_yticks(y, [f"{LABELS[f]}  [{'2016-24' if m.startswith('weather (') else '2016-22'}]"
-                      for f, m in zip(eff.feature, eff.model)])
-    ax.set_xlabel("Change in daily early ballots (%), 95% CI")
-    ax.set_title("Effect sizes (Poisson GLM, same-day comparison across counties)")
-    save(fig, "fig_m2_effects.png")
+    ax.set_yticks(y, [f"{LABELS[f]}  [{m}]" for f, m in zip(eff.feature, eff.model)], fontsize=8)
+    ax.set_xlabel("Change in ballots (%), 95% CI")
+    ax.set_title(title)
+    save(fig, name)
 
 
 # ------------------------------------------------------------------------ main
@@ -248,22 +319,31 @@ def main() -> None:
         "held-out election matches (the level comes from live counts or Model 1 in the application). "
         "Deviance gain compares calibrated deviance with model A on the same rows.")
     say()
+    for c in GAIN_COL.values():
+        if c not in cv:
+            cv[c] = np.nan
+    fmt = lambda v: "" if pd.isna(v) else f"{v:+.1f}%"
     say("| Variant | Held-out | Raw deviance | Raw MAE | Statewide total error (raw) | Calibrated deviance | "
-        "Calibrated MAE | Daily statewide MAPE | County total MAPE | Gain vs calendar |")
-    say("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|")
+        "Calibrated MAE | Daily statewide MAPE | County total MAPE | Gain vs calendar | Gain vs weather |")
+    say("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
     for _, r in cv.iterrows():
-        gain = "" if pd.isna(r.get("deviance_gain_vs_calendar_pct")) else f"{r.deviance_gain_vs_calendar_pct:+.1f}%"
         say(f"| {r.variant} | {r.holdout} | {r.poisson_deviance:.1f} | {r.mae:.1f} | "
             f"{r.statewide_total_error_pct:+.1f}% | {r.cal_poisson_deviance:.1f} | {r.cal_mae:.1f} | "
-            f"{r.cal_daily_mape_pct:.1f}% | {r.cal_county_total_mape_pct:.1f}% | {gain} |")
+            f"{r.cal_daily_mape_pct:.1f}% | {r.cal_county_total_mape_pct:.1f}% | "
+            f"{fmt(r.gain_vs_calendar_pct)} | {fmt(r.gain_vs_weather_pct)} |")
     say()
-    mean = cv.groupby("variant")[["cal_poisson_deviance", "cal_mae", "cal_daily_mape_pct",
-                                  "cal_county_total_mape_pct", "deviance_gain_vs_calendar_pct"]].mean()
-    say("Mean over folds (calibrated): " + "; ".join(
-        f"{v}: deviance {r.cal_poisson_deviance:.1f}, MAE {r.cal_mae:.1f}, daily MAPE {r.cal_daily_mape_pct:.1f}%, "
-        f"county MAPE {r.cal_county_total_mape_pct:.1f}%"
-        + ("" if pd.isna(r.deviance_gain_vs_calendar_pct) else f", gain vs calendar {r.deviance_gain_vs_calendar_pct:+.1f}%")
-        for v, r in mean.iterrows()))
+    mean = cv.groupby("variant", sort=False)[["cal_poisson_deviance", "cal_mae", "cal_daily_mape_pct",
+                                              "cal_county_total_mape_pct", *GAIN_COL.values()]].mean()
+    say("Mean over folds (calibrated):")
+    say()
+    for v, r in mean.iterrows():
+        say(f"- {v}: deviance {r.cal_poisson_deviance:.1f}, MAE {r.cal_mae:.1f}, daily MAPE "
+            f"{r.cal_daily_mape_pct:.1f}%, county MAPE {r.cal_county_total_mape_pct:.1f}%"
+            + ("" if pd.isna(r.gain_vs_calendar_pct) else f", gain vs calendar {r.gain_vs_calendar_pct:+.1f}%")
+            + ("" if pd.isna(r.gain_vs_weather_pct) else f", gain vs weather {r.gain_vs_weather_pct:+.1f}%"))
+    say()
+    say("C_accidents is fitted on 2016-2022 only (no accident data for 2024); its gain vs weather compares it "
+        "with model B fitted on exactly the same elections and rows.")
     say()
     plot_statewide(preds)
 
@@ -271,15 +351,30 @@ def main() -> None:
 
     say("## Effect sizes (Poisson GLM)")
     say()
-    eff = effects(df)
+    rows = early_effects(df)
+    ed = load_election_day()
+    if ed is not None and len(ed):
+        rows += election_day_effects(df, ed)
+    else:
+        say("- No election-day file (data/gold/model2_nc_election_day.csv): election-day effects skipped.")
+    eff = pd.DataFrame(rows)
     eff.to_csv(GOLD / "model2_effects.csv", index=False)
-    say("| Model | Change | Effect on daily ballots | 95% CI | p-value | Rows |")
-    say("|---|---|---:|---|---:|---:|")
+    say("Early days: same-day comparison across counties (election x day fixed effects). Election day: "
+        "the same county's election day compared across 2020, 2022 and 2024 (county x party fixed effects), "
+        "relative to its in-person early voting. Alert indicators switched on in fewer than 30 (early) or "
+        "40 (election day) rows are left out.")
+    say()
+    say("| Scope | Model | Change | Effect on ballots | 95% CI | p-value | Rows |")
+    say("|---|---|---|---:|---|---:|---:|")
     for _, r in eff.iterrows():
-        say(f"| {r.model} | {LABELS[r.feature]} | {100 * (r.irr - 1):+.2f}% | "
+        say(f"| {r.scope} | {r.model} | {LABELS[r.feature]} | {100 * (r.irr - 1):+.2f}% | "
             f"[{100 * (r.irr_low - 1):+.2f}%, {100 * (r.irr_high - 1):+.2f}%] | {r.p_value:.3f} | {r.n_rows:,} |")
     say()
-    plot_effects(eff)
+    main_models = ~eff.model.str.contains("voters")
+    plot_effects(eff[main_models], "fig_m2_effects.png",
+                 "Effect sizes (Poisson GLM): early days and election day")
+    plot_effects(eff[eff.model.str.contains("voters")], "fig_m2_effects_party.png",
+                 "Weather effects on early ballots by registration party")
 
     json.dump({"cv": cv.to_dict(orient="records"), "effects": eff.to_dict(orient="records")},
               open(REPORTS / "model2_metrics.json", "w"), indent=2, default=float)
