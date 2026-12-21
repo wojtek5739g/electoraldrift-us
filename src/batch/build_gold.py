@@ -105,8 +105,10 @@ def returns(spark: SparkSession) -> DataFrame:
     raw = F.regexp_replace(F.col("county_fips").cast("string"), r"\.0$", "")
     m = m.withColumn("county_fips", F.when(F.length(raw) < 5, F.lpad(raw, 5, "0")).otherwise(raw))
     m = m.withColumn("county_fips", F.coalesce(mapping(FIPS_FIXES, "county_fips"), F.col("county_fips")))
-    has_total = F.max((F.col("mode") == "TOTAL").cast("int")).over(Window.partitionBy("year", "county_fips"))
-    m = m.withColumn("_has_total", has_total).where((F.col("mode") == "TOTAL") | (F.col("_has_total") == 0))
+    # an empty mode (e.g. several states in 2024) counts as "not TOTAL", as in pandas - not as unknown
+    is_total = F.coalesce(F.col("mode") == "TOTAL", F.lit(False))
+    has_total = F.max(is_total.cast("int")).over(Window.partitionBy("year", "county_fips"))
+    m = m.withColumn("_has_total", has_total).where(is_total | (F.col("_has_total") == 0))
     r = m.groupBy("year", "county_fips").agg(
         F.sum(F.when(F.col("party") == "DEMOCRAT", F.col("candidatevotes")).otherwise(0)).alias("dem"),
         F.sum(F.when(F.col("party") == "REPUBLICAN", F.col("candidatevotes")).otherwise(0)).alias("rep"),
@@ -307,6 +309,7 @@ def main() -> int:
         f"tables at `{lake_path('lakehouse', 'gold')}`.")
     say()
     m1, m1_now = build_model1(spark)
+    m1, m1_now = m1.cache(), m1_now.cache()   # built once, reused by the checks, the save and the CSV export
     m2 = build_model2(spark).cache()
     say()
     say("## Checks")
