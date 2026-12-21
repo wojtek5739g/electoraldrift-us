@@ -27,11 +27,14 @@ def lake_path(*parts: str) -> str:
     return str(ROOT.joinpath("data", *parts))
 
 
+def lake_format() -> str:
+    """Table format of the lake: delta (default); parquet only for local tests without the Delta jars."""
+    return os.environ.get("LAKE_FORMAT", "delta")
+
+
 def get_spark(app: str, driver_memory: str = "3g") -> SparkSession:
     b = (SparkSession.builder.appName(app).master(os.environ.get("SPARK_MASTER", "local[*]"))
          .config("spark.driver.memory", os.environ.get("SPARK_DRIVER_MEMORY", driver_memory))
-         .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
-         .config("spark.sql.catalog.spark_catalog", "org.apache.spark.sql.delta.catalog.DeltaCatalog")
          .config("spark.sql.session.timeZone", "UTC")
          .config("spark.sql.shuffle.partitions", "8")       # small data: avoid 200 tiny tasks/files
          .config("spark.ui.showConsoleProgress", "false"))
@@ -45,6 +48,11 @@ def get_spark(app: str, driver_memory: str = "3g") -> SparkSession:
              .config("spark.hadoop.fs.s3a.secret.key", os.environ["AWS_SECRET_ACCESS_KEY"])
              .config("spark.hadoop.fs.s3a.path.style.access", "true")
              .config("spark.hadoop.fs.s3a.fast.upload", "true"))
-    spark = configure_spark_with_delta_pip(b, extra_packages=extra).getOrCreate()
+    if lake_format() == "delta":
+        b = (b.config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
+             .config("spark.sql.catalog.spark_catalog", "org.apache.spark.sql.delta.catalog.DeltaCatalog"))
+        spark = configure_spark_with_delta_pip(b, extra_packages=extra).getOrCreate()
+    else:  # LAKE_FORMAT=parquet: local tests without the Delta jars
+        spark = b.getOrCreate()
     spark.sparkContext.setLogLevel("WARN")
     return spark
