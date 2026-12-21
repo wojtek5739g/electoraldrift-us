@@ -39,7 +39,10 @@ GOLD = ROOT / "data" / "gold"
 REPORTS = ROOT / "reports"
 GEOJSON = ROOT / "app" / "backend" / "assets" / "nc_2024_counties.geojson"
 BASE_YEAR = 2024
-PARTIES = ["DEM", "REP", "UNA", "OTHER"]
+# registration groups: OTHER (Libertarian, Green, ... ~1% of ballots) is merged into UNA, it cannot be
+# estimated on its own in the ecological regression
+PARTIES = ["DEM", "REP", "UNA"]
+SUPPORT_BOUNDS = (0.03, 0.97)   # no group votes for one side with certainty (keeps county calibration working)
 # input column -> Model 2 feature and its unit (effects are per 10 mm / 10 km/h / 10 degC; alerts 0/1)
 WEATHER = {"precipitation_sum": ("precip_10mm", 10.0),
            "wind_gusts_10m_max": ("gust_10kmh", 10.0),
@@ -75,6 +78,7 @@ def _certified() -> pd.DataFrame:
 
 
 def _by_party(df: pd.DataFrame, value: str) -> pd.DataFrame:
+    df = df.assign(party=df.party.replace({"OTHER": "UNA"}))
     return (df.pivot_table(index="county_fips", columns="party", values=value, aggfunc="sum")
             .reindex(columns=PARTIES).fillna(0.0))
 
@@ -106,11 +110,13 @@ def load(base_year: int = BASE_YEAR) -> Baseline:
 # ------------------------------------------------------------------------ party -> candidate
 def fit_support(c: pd.DataFrame, ballots: pd.DataFrame) -> pd.Series:
     """Ecological regression: county Democratic two-party share = sum_p (party share of ballots) * b_p,
-    0 <= b_p <= 1, weighted by sqrt(two-party votes). One statewide b per registration party."""
+    b_p within SUPPORT_BOUNDS, weighted by sqrt(two-party votes). One statewide b per registration group.
+    The party shares add up to 1 and are strongly correlated, so without bounds the fit runs to 0 or 1;
+    at exactly 0/1 the per-county logit offset could not move that group at all."""
     w = ballots.div(ballots.sum(axis=1), axis=0).fillna(0.0)
     y = c.dem / c.two_party_base
     sw = np.sqrt(c.two_party_base.to_numpy())
-    fit = lsq_linear(w.to_numpy() * sw[:, None], y.to_numpy() * sw, bounds=(0, 1))
+    fit = lsq_linear(w.to_numpy() * sw[:, None], y.to_numpy() * sw, bounds=SUPPORT_BOUNDS)
     return pd.Series(fit.x, index=PARTIES)
 
 
@@ -249,7 +255,7 @@ def main() -> None:
              "regression, calibrated per county to the Model 1 margin. margin_pp > 0 = Republican lead.", "",
              "- Effects used (multiplier of election-day ballots per unit): "
              + ", ".join(f"{f} {r.irr:.3f}" for f, r in b.effects.iterrows()) + ".",
-             "- Statewide P(vote Democratic) by registration party: "
+             f"- Statewide P(vote Democratic) by registration group (UNA includes OTHER; bounds {SUPPORT_BOUNDS}): "
              + ", ".join(f"{k} {v:.2f}" for k, v in b.support.items()) + ".",
              f"- Check: at the base election day's weather, county margins equal Model 1 "
              f"(largest difference {calib_err:.3f} pp).",
