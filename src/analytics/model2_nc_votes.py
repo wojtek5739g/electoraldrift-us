@@ -59,6 +59,7 @@ COMPARE = {"B_weather": ["A_calendar"], "D_alerts": ["A_calendar", "B_weather"],
            "C_accidents": ["A_calendar", "B_weather"]}
 GAIN_COL = {"A_calendar": "gain_vs_calendar_pct", "B_weather": "gain_vs_weather_pct"}
 PARTIES = ["DEM", "REP", "UNA", "OTHER"]
+NOWCAST_MODEL = "weather (2016-2024)"
 PARTY_CODE = {"DEM": 0, "REP": 1, "UNA": 2, "OTHER": 3}
 PARAMS = dict(objective="poisson", learning_rate=0.05, num_leaves=31, min_data_in_leaf=50,
               feature_fraction=0.9, bagging_fraction=0.8, bagging_freq=1, lambda_l2=1.0,
@@ -243,15 +244,20 @@ def election_day_effects(df: pd.DataFrame, ed: pd.DataFrame) -> list[dict]:
     early = df[df.one_stop_open == 1].groupby(["county_fips", "party", "election"]).n_in_person.mean()
     d = prepare(ed).join(early.rename("early_mean"), on=["county_fips", "party", "election"])
     d = d[(d.early_mean > 0) & d.precipitation_sum.notna()]
-    offset = np.log(d.early_mean)
-    fe = pd.concat([pd.get_dummies(d.election.astype(str), prefix="e", drop_first=True, dtype=float),
-                    pd.get_dummies(d.county_fips + "_" + d.party, prefix="cp", drop_first=True, dtype=float)], axis=1)
+    # robustness: without the Helene-hit counties in 2024 (cold, flooded and cut off at the same time)
+    no_helene = d[~((d.election == 2024) & (d.helene_county == 1))]
     out = []
-    for label, xs in {"weather, election day (2020-2024)": W3,
-                      "weather + alerts, election day (2020-2024)": W3 + ALERT_X}.items():
-        xs = usable(d, xs, min_nonzero=40)
-        X = pd.concat([d[xs].reset_index(drop=True), fe.reset_index(drop=True)], axis=1)
-        out += collect(glm(d.n_ballots, X, offset, d.county_fips), xs, label, "election_day", len(d))
+    for label, xs, data in [("weather, election day (2020-2024)", W3, d),
+                            ("weather + alerts, election day (2020-2024)", W3 + ALERT_X, d),
+                            ("weather, election day, without Helene counties 2024", W3, no_helene),
+                            ("weather + alerts, election day, without Helene counties 2024", W3 + ALERT_X, no_helene)]:
+        fe = pd.concat([pd.get_dummies(data.election.astype(str), prefix="e", drop_first=True, dtype=float),
+                        pd.get_dummies(data.county_fips + "_" + data.party, prefix="cp", drop_first=True,
+                                       dtype=float)], axis=1)
+        xs = usable(data, xs, min_nonzero=40)
+        X = pd.concat([data[xs].reset_index(drop=True), fe.reset_index(drop=True)], axis=1)
+        out += collect(glm(data.n_ballots, X, np.log(data.early_mean), data.county_fips), xs, label,
+                       "election_day", len(data))
     return out
 
 
@@ -359,6 +365,11 @@ def main() -> None:
         say("- No election-day file (data/gold/model2_nc_election_day.csv): election-day effects skipped.")
     eff = pd.DataFrame(rows)
     eff.to_csv(GOLD / "model2_effects.csv", index=False)
+    # effects used by the nowcast for the election-day share of votes: the early-day weather model.
+    # Assumption: election-day voters react to weather like in-person early voters. The direct
+    # election-day estimate (3 elections, one day each) is reported but too unstable to drive the app.
+    nowcast = eff[(eff.scope == "early") & (eff.model == NOWCAST_MODEL)].assign(applied_to="election_day")
+    nowcast.to_csv(GOLD / "model2_nowcast_effects.csv", index=False)
     say("Early days: same-day comparison across counties (election x day fixed effects). Election day: "
         "the same county's election day compared across 2020, 2022 and 2024 (county x party fixed effects), "
         "relative to its in-person early voting. Alert indicators switched on in fewer than 30 (early) or "
@@ -369,6 +380,11 @@ def main() -> None:
     for _, r in eff.iterrows():
         say(f"| {r.scope} | {r.model} | {LABELS[r.feature]} | {100 * (r.irr - 1):+.2f}% | "
             f"[{100 * (r.irr_low - 1):+.2f}%, {100 * (r.irr_high - 1):+.2f}%] | {r.p_value:.3f} | {r.n_rows:,} |")
+    say()
+    say(f"- Nowcast effects (`data/gold/model2_nowcast_effects.csv`): the early-day model '{NOWCAST_MODEL}', "
+        "applied to the election-day share of votes. Assumption: election-day voters react to weather like "
+        "in-person early voters; the direct election-day estimates rest on three election days only and are "
+        "unstable (compare the rows with and without the Helene counties).")
     say()
     main_models = ~eff.model.str.contains("voters")
     plot_effects(eff[main_models], "fig_m2_effects.png",
