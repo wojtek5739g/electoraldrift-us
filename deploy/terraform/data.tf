@@ -1,5 +1,5 @@
 # DATA VM (new): Spark batch jobs and model training in Milestone 3; Redpanda and streaming in Milestone 4.
-# No public services: only SSH from admin_cidr and traffic from the private subnet are allowed.
+# No public services: only SSH from admin_cidrs and traffic from the private subnet are allowed.
 resource "openstack_networking_port_v2" "data_private" {
   name           = "electoraldrift-data-private"
   network_id     = data.openstack_networking_network_v2.private.id
@@ -27,7 +27,7 @@ resource "openstack_compute_instance_v2" "data" {
   user_data = templatefile("${path.module}/cloud-init-data.yaml.tftpl", {
     repo_url     = var.repo_url
     repo_branch  = var.repo_branch
-    admin_cidr   = var.admin_cidr
+    admin_cidrs  = var.admin_cidrs
     private_cidr = var.private_cidr
   })
 

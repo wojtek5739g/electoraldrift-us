@@ -3,7 +3,7 @@ region              = "WAW1"
 ovh_project_id      = "YOUR_PUBLIC_CLOUD_PROJECT_ID"   # = OS_TENANT_ID in openrc.sh
 flavor              = "d2-4"                           # must match the existing app VM
 data_flavor         = "d2-8"
-admin_cidr          = "YOUR.PUBLIC.IP.HERE/32"
+admin_cidrs         = ["YOUR.HOME.IP/32", "YOUR.OTHER.IP/32"]
 ssh_public_key_path = "~/.ssh/id_ed25519.pub"          # the key the app VM was created with
 repo_branch         = "milestone3-cloudification"
 domain              = "electoraldrift.pl"

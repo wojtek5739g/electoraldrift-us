@@ -13,7 +13,9 @@ runcmd:
   - usermod -aG docker ubuntu
   # Host firewall (the only port filter: the VM uses the permissive "default" security group)
   - ufw default deny incoming
-  - ufw allow from ${admin_cidr} to any port 22 proto tcp
+%{ for c in admin_cidrs ~}
+  - ufw allow from ${c} to any port 22 proto tcp
+%{ endfor ~}
   - ufw allow 80/tcp
   - ufw allow 443/tcp
   - ufw --force enable

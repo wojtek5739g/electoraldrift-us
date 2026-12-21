@@ -13,7 +13,9 @@ runcmd:
   - usermod -aG docker ubuntu
   # Host firewall: SSH from the admin IP, everything from the private subnet, nothing else
   - ufw default deny incoming
-  - ufw allow from ${admin_cidr} to any port 22 proto tcp
+%{ for c in admin_cidrs ~}
+  - ufw allow from ${c} to any port 22 proto tcp
+%{ endfor ~}
   - ufw allow from ${private_cidr}
   - ufw --force enable
   # Private interface: DHCP without a default route (only if the image left it unconfigured)

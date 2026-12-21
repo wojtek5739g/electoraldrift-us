@@ -33,9 +33,9 @@ variable "ssh_public_key_path" {
   default     = "~/.ssh/id_ed25519.pub"
 }
 
-variable "admin_cidr" {
-  description = "Your IP in CIDR form allowed to SSH (e.g. 89.64.1.2/32). Find it at https://ifconfig.me"
-  type        = string
+variable "admin_cidrs" {
+  description = "IPs in CIDR form allowed to SSH, e.g. [\"89.64.1.2/32\", \"31.0.0.1/32\"] (home, university...). Find yours at https://ifconfig.me. Applied on first boot only; for running VMs use deploy/scripts/allow_ssh.sh"
+  type        = list(string)
 }
 
 variable "repo_url" {

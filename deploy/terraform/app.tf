@@ -6,7 +6,7 @@ resource "openstack_compute_keypair_v2" "deployer" {
 }
 
 # Firewall: the project's security-group quota is used up, so the VMs use the existing "default" group
-# and the real filtering is done on each VM by ufw (cloud-init): HTTP/HTTPS open, SSH only from admin_cidr,
+# and the real filtering is done on each VM by ufw (cloud-init): HTTP/HTTPS open, SSH only from admin_cidrs,
 # everything from the private subnet. Postgres is published only on the private IP.
 resource "openstack_compute_instance_v2" "app" {
   name            = "electoraldrift-app"
@@ -22,7 +22,7 @@ resource "openstack_compute_instance_v2" "app" {
   user_data = templatefile("${path.module}/cloud-init-app.yaml.tftpl", {
     repo_url    = var.repo_url
     repo_branch = var.repo_branch
-    admin_cidr  = var.admin_cidr
+    admin_cidrs = var.admin_cidrs
     domain      = var.domain
   })
 
