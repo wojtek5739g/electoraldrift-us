@@ -59,7 +59,8 @@ COMPARE = {"B_weather": ["A_calendar"], "D_alerts": ["A_calendar", "B_weather"],
            "C_accidents": ["A_calendar", "B_weather"]}
 GAIN_COL = {"A_calendar": "gain_vs_calendar_pct", "B_weather": "gain_vs_weather_pct"}
 PARTIES = ["DEM", "REP", "UNA", "OTHER"]
-NOWCAST_MODEL = "weather (2016-2024)"
+NOWCAST_MODEL = "weather + alerts (2016-2024)"
+ACCIDENT_MODEL = "weather + accidents (2016-2022)"   # accident slider only (no live accident data)
 PARTY_CODE = {"DEM": 0, "REP": 1, "UNA": 2, "OTHER": 3}
 PARAMS = dict(objective="poisson", learning_rate=0.05, num_leaves=31, min_data_in_leaf=50,
               feature_fraction=0.9, bagging_fraction=0.8, bagging_freq=1, lambda_l2=1.0,
@@ -365,10 +366,13 @@ def main() -> None:
         say("- No election-day file (data/gold/model2_nc_election_day.csv): election-day effects skipped.")
     eff = pd.DataFrame(rows)
     eff.to_csv(GOLD / "model2_effects.csv", index=False)
-    # effects used by the nowcast for the election-day share of votes: the early-day weather model.
-    # Assumption: election-day voters react to weather like in-person early voters. The direct
-    # election-day estimate (3 elections, one day each) is reported but too unstable to drive the app.
-    nowcast = eff[(eff.scope == "early") & (eff.model == NOWCAST_MODEL)].assign(applied_to="election_day")
+    # effects used by the nowcast for the election-day share of votes: the early-day weather + alerts model,
+    # plus the accident effect for the what-if slider. Assumption: election-day voters react like in-person
+    # early voters. The direct election-day estimate (3 elections, one day each) is too unstable to use.
+    early_eff = eff[eff.scope == "early"]
+    nowcast = pd.concat([early_eff[early_eff.model == NOWCAST_MODEL],
+                         early_eff[(early_eff.model == ACCIDENT_MODEL) & (early_eff.feature == "accidents_rel_c")]]
+                        ).assign(applied_to="election_day")
     nowcast.to_csv(GOLD / "model2_nowcast_effects.csv", index=False)
     say("Early days: same-day comparison across counties (election x day fixed effects). Election day: "
         "the same county's election day compared across 2020, 2022 and 2024 (county x party fixed effects), "
@@ -381,10 +385,19 @@ def main() -> None:
         say(f"| {r.scope} | {r.model} | {LABELS[r.feature]} | {100 * (r.irr - 1):+.2f}% | "
             f"[{100 * (r.irr_low - 1):+.2f}%, {100 * (r.irr_high - 1):+.2f}%] | {r.p_value:.3f} | {r.n_rows:,} |")
     say()
-    say(f"- Nowcast effects (`data/gold/model2_nowcast_effects.csv`): the early-day model '{NOWCAST_MODEL}', "
-        "applied to the election-day share of votes. Assumption: election-day voters react to weather like "
+    say(f"- Nowcast effects (`data/gold/model2_nowcast_effects.csv`): the early-day model '{NOWCAST_MODEL}' "
+        f"(weather and alerts), plus the accident effect from '{ACCIDENT_MODEL}' for the what-if slider only "
+        "(no live accident data), applied to the election-day share of votes. Assumption: election-day voters react to weather like "
         "in-person early voters; the direct election-day estimates rest on three election days only and are "
         "unstable (compare the rows with and without the Helene counties).")
+    say("- All three nowcast effects are used as estimated, including the positive effect of wind gusts. "
+        "A causal reading (wind bringing voters out) is implausible: the gust coefficient most likely picks up "
+        "something that comes with windy days in late October (e.g. fronts passing on otherwise dry, mild days, "
+        "or regional differences that the election x day effects do not fully remove). Dropping it only because "
+        "of its sign would be selecting effects after seeing them, so it stays in, and the application shows "
+        "every effect with its 95% interval. The same holds for the alert indicators: most are not significant and "
+        "are used as estimated, with their intervals. The effects are small: a typical forecast changes election-day "
+        "votes in a county by a few percent at most.")
     say()
     main_models = ~eff.model.str.contains("voters")
     plot_effects(eff[main_models], "fig_m2_effects.png",
