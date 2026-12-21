@@ -1,6 +1,6 @@
 # ElectoralDrift US - DATA VM (no public services): batch jobs (Spark) and model training.
 # Run from the repository root, e.g.:
-#   docker compose --env-file .env -f deploy/data/docker-compose.yml build
+#   docker compose --env-file .env -f deploy/data/docker-compose.yml --profile jobs build
 #   docker compose --env-file .env -f deploy/data/docker-compose.yml run --rm jobs python run_samples.py
 # Milestone 4 adds: redpanda, producers, spark-streaming.
 name: electoraldrift-data

@@ -30,6 +30,6 @@ runcmd:
   - git clone --branch ${repo_branch} ${repo_url} /opt/electoraldrift
   - touch /opt/electoraldrift/.env && chmod 600 /opt/electoraldrift/.env
   - chown -R ubuntu:ubuntu /opt/electoraldrift
-  - cd /opt/electoraldrift && docker compose --env-file .env -f deploy/data/docker-compose.yml build
+  - cd /opt/electoraldrift && docker compose --env-file .env -f deploy/data/docker-compose.yml --profile jobs build
 
 final_message: "ElectoralDrift data VM ready after $UPTIME seconds"

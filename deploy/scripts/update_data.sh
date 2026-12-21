@@ -7,4 +7,4 @@ IP="${1:?usage: update_data.sh <data_public_ip> [branch]}"
 BRANCH="${2:-main}"
 ssh "ubuntu@${IP}" "set -e; cd /opt/electoraldrift \
   && git fetch origin && git checkout ${BRANCH} && git pull --ff-only origin ${BRANCH} \
-  && docker compose --env-file .env -f deploy/data/docker-compose.yml build"
+  && docker compose --env-file .env -f deploy/data/docker-compose.yml --profile jobs build"
