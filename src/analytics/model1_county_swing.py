@@ -17,12 +17,17 @@ election, and z is converted back to percentage points with a scale chosen on a 
     test:       train on the most recent election (2020), predict 2024 (never used for any choice)
     final:      train on 2024 for the application; scale re-estimated on 2020 -> 2024
 
-Models: uniform swing (relative swing = 0, the standard baseline), ridge regression, LightGBM.
-Sensitivity: LightGBM trained on 2016 + 2020.
+Models: uniform swing (relative swing = 0, the standard baseline), ridge regression, LightGBM,
+random forest and CatBoost (the last two added in Milestone 3); the one with the lowest validation
+error is used by the application.
+Sensitivity: LightGBM trained on 2016 + 2020; ablation: LightGBM without the race/ethnicity and
+density features added in Milestone 3.
 
 Outputs
   reports/model1_metrics.md, reports/model1_metrics.json, reports/figures/model1/*.png,
-  data/gold/model1_predictions_2024.csv, models/model1_lgbm_swing.txt, models/model1_lgbm_turnout.txt
+  data/gold/model1_predictions_2024.csv, data/gold/model1_predictions_nowcast.csv (input of the app:
+  every county, previous election 2024, national swing = 0), models/model1_swing.joblib,
+  models/model1_swing_config.json, models/model1_lgbm_turnout.txt
 
 Run from the repository root:  python src/analytics/model1_county_swing.py
 """
@@ -39,6 +44,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from catboost import CatBoostRegressor
+from sklearn.ensemble import RandomForestRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import RidgeCV
 from sklearn.pipeline import make_pipeline
@@ -52,8 +59,14 @@ MODELS = ROOT / "models"
 
 VALID_TRAIN, VALID_YEAR, TEST_TRAIN, TEST_YEAR = 2016, 2020, 2020, 2024
 # unemp_change_12m is excluded: in 2020 it is dominated by the COVID shock (SD twice the usual)
-FEATURES = ["margin_lag1", "margin_lag2", "rel_swing_lag1", "log_votes_lag1", "log_pop", "median_age",
+FEATURES_BASE = ["margin_lag1", "margin_lag2", "rel_swing_lag1", "log_votes_lag1", "log_pop", "median_age",
             "log_income", "pct_bachelor_plus", "pct_transit", "unemp_rate_acs", "unemp_rate_aug"]
+# Milestone 3: race/ethnicity (ACS B03002) and population density (ACS population / Gazetteer land area)
+FEATURES_NEW = ["pct_hispanic", "pct_black", "pct_white_nonhisp", "log_density"]
+FEATURES = FEATURES_BASE + FEATURES_NEW
+RF_PARAMS = dict(n_estimators=500, min_samples_leaf=20, max_features=0.5, n_jobs=-1, random_state=42)
+CB_PARAMS = dict(loss_function="MAE", iterations=1000, learning_rate=0.03, depth=6, random_seed=42,
+                 verbose=0, thread_count=-1)
 PARAMS = dict(objective="regression_l1", learning_rate=0.03, num_leaves=15, min_data_in_leaf=40,
               feature_fraction=0.8, bagging_fraction=0.8, bagging_freq=1, lambda_l2=1.0,
               n_estimators=700, verbose=-1, seed=42)
@@ -163,36 +176,54 @@ def main() -> None:
     def gbm_model():
         return lgb.LGBMRegressor(**PARAMS)
 
-    def fit(model, d):
-        if isinstance(model, lgb.LGBMRegressor):
-            return model.fit(d[FEATURES], d.z, sample_weight=np.sqrt(d.w))
-        return model.fit(d[FEATURES], d.z)
+    def rf_model():
+        return make_pipeline(SimpleImputer(strategy="median"), RandomForestRegressor(**RF_PARAMS))
 
-    def choose_scale(make) -> tuple[float, float]:
+    def cb_model():
+        return CatBoostRegressor(**CB_PARAMS)
+
+    makers = {"Ridge regression": ridge_model, "LightGBM": gbm_model, "Random forest": rf_model, "CatBoost": cb_model}
+
+    def fit(model, d, feats=FEATURES):
+        """Ridge unweighted (as in Milestone 3); tree models weighted by sqrt(previous votes)."""
+        sw = np.sqrt(d.w)
+        if isinstance(model, (lgb.LGBMRegressor, CatBoostRegressor)):
+            return model.fit(d[feats], d.z, sample_weight=sw)
+        if isinstance(model[-1], RandomForestRegressor):
+            return model.fit(d[feats], d.z, randomforestregressor__sample_weight=sw)
+        return model.fit(d[feats], d.z)
+
+    def choose_scale(make, feats=FEATURES) -> tuple[float, float, float]:
         """Fit on VALID_TRAIN, pick the scale (pp per unit of z) minimising MAE on VALID_YEAR."""
         va = df[df.year == VALID_YEAR]
-        pv = fit(make(), df[df.year == VALID_TRAIN]).predict(va[FEATURES])
+        pv = fit(make(), df[df.year == VALID_TRAIN], feats).predict(va[feats])
         pv = pv - np.average(pv, weights=va.w)
         grid = np.linspace(0, 0.1, 101)
         k = float(min(grid, key=lambda g: wmae(va.rel_swing, g * pv, va.w)))
         return k, float(np.corrcoef(pv, va.rel_swing)[0, 1]), wmae(va.rel_swing, k * pv, va.w)
 
-    k_ridge, c_ridge, v_ridge = choose_scale(ridge_model)
-    k_gbm, c_gbm, v_gbm = choose_scale(gbm_model)
     va0 = df[df.year == VALID_YEAR]
     v_base = wmae(va0.rel_swing, 0, va0.w)
-    chosen = "Ridge regression" if v_ridge <= v_gbm else "LightGBM"
-    say(f"- Validation ({VALID_TRAIN} -> {VALID_YEAR}), vote-weighted MAE of relative swing: uniform swing {v_base:.2f} pp, "
-        f"ridge {v_ridge:.2f} pp (scale {100 * k_ridge:.2f} pp per SD, corr {c_ridge:.2f}), LightGBM {v_gbm:.2f} pp "
-        f"(scale {100 * k_gbm:.2f} pp per SD, corr {c_gbm:.2f}). Model chosen on validation: **{chosen}**.")
+    scale, val = {}, {}
+    for name, make in makers.items():
+        k, c, v = choose_scale(make)
+        scale[name], val[name] = k, v
+        say(f"- Validation ({VALID_TRAIN} -> {VALID_YEAR}) {name}: vote-weighted MAE of relative swing {v:.2f} pp "
+            f"(uniform swing {v_base:.2f} pp), scale {100 * k:.2f} pp per SD, corr {c:.2f}.")
+    chosen = min(val, key=val.get)
+    k_ridge, k_gbm = scale["Ridge regression"], scale["LightGBM"]
+    say(f"- Model chosen on validation: **{chosen}**.")
     say()
-    ridge = fit(ridge_model(), train)
-    gbm = fit(gbm_model(), train)
+    fitted = {name: fit(make(), train) for name, make in makers.items()}
+    ridge, gbm = fitted["Ridge regression"], fitted["LightGBM"]
     sens = fit(gbm_model(), df[df.year.isin([2016, 2020])])
-    preds = {"Uniform swing (baseline)": np.zeros(len(test)),
-             "Ridge regression": center(k_ridge * ridge.predict(test[FEATURES]), test.w),
-             "LightGBM": center(k_gbm * gbm.predict(test[FEATURES]), test.w),
-             "LightGBM, trained 2016+2020 (sensitivity)": center(k_gbm * sens.predict(test[FEATURES]), test.w)}
+    k_base = choose_scale(gbm_model, FEATURES_BASE)[0]
+    base_gbm = fit(gbm_model(), train, FEATURES_BASE)
+    preds = {"Uniform swing (baseline)": np.zeros(len(test))}
+    for name, model in fitted.items():
+        preds[name] = center(scale[name] * model.predict(test[FEATURES]), test.w)
+    preds["LightGBM, trained 2016+2020 (sensitivity)"] = center(k_gbm * sens.predict(test[FEATURES]), test.w)
+    preds["LightGBM without race/density (ablation)"] = center(k_base * base_gbm.predict(test[FEATURES_BASE]), test.w)
 
     results = []
     nat_true = float(test.nat_swing.iloc[0])
@@ -245,9 +276,9 @@ def main() -> None:
     # --- final models (trained on 2016-2024) for the application, and 2024 predictions for the map
     # final swing model (the one chosen on validation): trained on 2024, scale re-estimated on 2020 -> 2024
     last = df[df.year == TEST_YEAR]
-    used = ridge if chosen == "Ridge regression" else gbm
+    used = fitted[chosen]
     k_final = float(min(np.linspace(0, 0.1, 101), key=lambda g: wmae(test.rel_swing, g * center(used.predict(test[FEATURES]), test.w), test.w)))
-    final = fit(ridge_model() if chosen == "Ridge regression" else gbm_model(), last)
+    final = fit(makers[chosen](), last)
     joblib.dump(final, MODELS / "model1_swing.joblib")
     json.dump({"model": chosen, "scale_pp_per_sd": k_final, "features": FEATURES, "trained_on": TEST_YEAR,
                "usage": "p = scale * model.predict(features); relative swing = p - vote-weighted mean of p (weights = previous votes); margin = margin_lag1 + national swing + relative swing"},
@@ -261,9 +292,27 @@ def main() -> None:
     out["rel_turnout_pred"] = pt
     out.to_csv(GOLD / "model1_predictions_2024.csv", index=False)
 
+    # nowcast input of the application: every county, previous election = 2024, national swing = 0
+    now_path = GOLD / "model1_nowcast.csv"
+    if now_path.exists():
+        now = pd.read_csv(now_path, dtype={"county_fips": str})
+        # same derived feature as in load(): previous swing (2020 -> 2024) minus the 2024 national swing
+        now["rel_swing_lag1"] = now.swing_lag1 - float(df.loc[df.year == TEST_YEAR, "nat_swing"].iloc[0])
+        now_w = np.exp(now.log_votes_lag1)
+        now_out = now[["county_fips", "state_po", "margin_lag1"]].copy()
+        now_out["rel_swing_pred"] = center(k_final * final.predict(now[FEATURES]), now_w)
+        now_out["margin_pred_nat0"] = now_out.margin_lag1 + now_out.rel_swing_pred
+        now_out["rel_turnout_pred"] = final_t.predict(now[FEATURES])
+        now_out["votes_lag1"] = now_w.round().astype("int64")
+        now_out["model"] = chosen
+        now_out.to_csv(GOLD / "model1_predictions_nowcast.csv", index=False)
+        say(f"- Nowcast: {len(now_out):,} counties predicted with {chosen} (scale {100 * k_final:.2f} pp per SD); "
+            "app margin = margin_pred_nat0 + national-swing slider.")
+        say()
+
     # --- figures
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.3))
-    for ax, name in zip(axes, ["Ridge regression", "LightGBM"]):
+    fig, axes = plt.subplots(2, 2, figsize=(11, 8.6))
+    for ax, name in zip(axes.ravel(), makers):
         ax.scatter(100 * preds[name], 100 * test.rel_swing, s=4, alpha=0.3, color="#333333")
         lim = (-12, 12)
         ax.plot(lim, lim, color="#C44E52", lw=1)
@@ -302,8 +351,8 @@ def main() -> None:
     ax.legend(frameon=False, fontsize=8)
     save(fig, "fig_m1_swing_states.png")
 
-    json.dump({"results": res.to_dict(orient="records"),
-               "scale_pp_per_sd": {"ridge": k_ridge, "lightgbm": k_gbm, "final": k_final},
+    json.dump({"results": res.to_dict(orient="records"), "chosen": chosen, "validation_wmae_pp": val,
+               "scale_pp_per_sd": {**scale, "final": k_final},
                "turnout": {"mae_lgbm_pct": mae_t, "mae_uniform_pct": mae_t0},
                "national_swing": df.groupby("year").nat_swing.first().to_dict()},
               open(REPORTS / "model1_metrics.json", "w"), indent=2, default=float)
