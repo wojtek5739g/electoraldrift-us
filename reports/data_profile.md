@@ -8,28 +8,28 @@
 
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
-| state | object | 0.0 | 51 |  |  |
-| county_name | object | 0.0 | 1,921 |  |  |
+| state | str | 0.0 | 51 |  |  |
+| county_name | str | 0.0 | 1,921 |  |  |
 | year | int64 | 0.0 | 7 | 2000 | 2024 |
-| state_po | object | 0.0 | 51 |  |  |
-| county_fips | object | 0.1 | 3,157 |  |  |
-| office | object | 0.0 | 1 |  |  |
-| candidate | object | 0.0 | 19 |  |  |
-| party | object | 0.5 | 5 |  |  |
+| state_po | str | 0.0 | 51 |  |  |
+| county_fips | str | 0.1 | 3,157 |  |  |
+| office | str | 0.0 | 1 |  |  |
+| candidate | str | 0.0 | 19 |  |  |
+| party | str | 0.5 | 5 |  |  |
 | candidatevotes | float64 | 0.0 | 22,107 | 0 | 3.029e+06 |
 | totalvotes | int64 | 0.0 | 16,846 | 0 | 4.264e+06 |
 | version | int64 | 0.0 | 1 | 2.026e+07 | 2.026e+07 |
-| mode | object | 3.0 | 19 |  |  |
+| mode | str | 3.0 | 19 |  |  |
 
 ## bronze/census_acs/acs5_2016.csv
 
-- File size: 0.34 MB
+- File size: 0.33 MB
 - Rows: 3,220
 - Columns: 17
 
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
-| NAME | object | 0.0 | 3,220 |  |  |
+| NAME | str | 0.0 | 3,220 |  |  |
 | total_pop | int64 | 0.0 | 3,164 | 76 | 1.006e+07 |
 | median_age | float64 | 0.0 | 304 | 21.5 | 66 |
 | median_hh_income | int64 | 0.0 | 3,086 | 1.13e+04 | 1.257e+05 |
@@ -44,18 +44,18 @@
 | unemployed | int64 | 0.0 | 2,092 | 0 | 4.606e+05 |
 | state | int64 | 0.0 | 52 | 1 | 72 |
 | county | int64 | 0.0 | 325 | 1 | 840 |
-| county_fips | object | 0.0 | 3,220 |  |  |
+| county_fips | str | 0.0 | 3,220 |  |  |
 | acs_year | int64 | 0.0 | 1 | 2016 | 2016 |
 
 ## bronze/census_acs/acs5_2020.csv
 
-- File size: 0.34 MB
+- File size: 0.33 MB
 - Rows: 3,221
 - Columns: 17
 
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
-| NAME | object | 0.0 | 3,221 |  |  |
+| NAME | str | 0.0 | 3,221 |  |  |
 | total_pop | int64 | 0.0 | 3,160 | 117 | 1.004e+07 |
 | median_age | float64 | 0.0 | 316 | 22.2 | 68 |
 | median_hh_income | int64 | 0.0 | 3,099 | -6.667e+08 | 1.471e+05 |
@@ -70,18 +70,18 @@
 | unemployed | int64 | 0.0 | 1,891 | 0 | 3.387e+05 |
 | state | int64 | 0.0 | 52 | 1 | 72 |
 | county | int64 | 0.0 | 326 | 1 | 840 |
-| county_fips | object | 0.0 | 3,221 |  |  |
+| county_fips | str | 0.0 | 3,221 |  |  |
 | acs_year | int64 | 0.0 | 1 | 2020 | 2020 |
 
 ## bronze/census_acs/acs5_2024.csv
 
-- File size: 0.34 MB
+- File size: 0.33 MB
 - Rows: 3,222
 - Columns: 17
 
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
-| NAME | object | 0.0 | 3,222 |  |  |
+| NAME | str | 0.0 | 3,222 |  |  |
 | total_pop | int64 | 0.0 | 3,162 | 33 | 9.809e+06 |
 | median_age | float64 | 0.0 | 313 | 21.4 | 86.2 |
 | median_hh_income | int64 | 0.0 | 3,099 | -6.667e+08 | 1.818e+05 |
@@ -96,7 +96,7 @@
 | unemployed | int64 | 0.0 | 1,802 | 0 | 3.781e+05 |
 | state | int64 | 0.0 | 52 | 1 | 72 |
 | county | int64 | 0.0 | 330 | 1 | 840 |
-| county_fips | object | 0.0 | 3,222 |  |  |
+| county_fips | str | 0.0 | 3,222 |  |  |
 | acs_year | int64 | 0.0 | 1 | 2024 | 2024 |
 
 ## reference/county_centroids.csv
@@ -122,7 +122,7 @@
 
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
-| NAME | object | 0.0 | 3,220 |  |  |
+| NAME | str | 0.0 | 3,220 |  |  |
 | total_pop | float64 | 0.0 | 3,164 | 76 | 1.006e+07 |
 | median_age | float64 | 0.0 | 304 | 21.5 | 66 |
 | median_hh_income | float64 | 0.0 | 3,086 | 1.13e+04 | 1.257e+05 |
@@ -137,7 +137,7 @@
 | unemployed | float64 | 0.0 | 2,092 | 0 | 4.606e+05 |
 | state | int64 | 0.0 | 52 | 1 | 72 |
 | county | int64 | 0.0 | 325 | 1 | 840 |
-| county_fips | object | 0.0 | 3,220 |  |  |
+| county_fips | str | 0.0 | 3,220 |  |  |
 | acs_year | int64 | 0.0 | 1 | 2016 | 2016 |
 
 ## silver/census_acs_2020.csv
@@ -148,7 +148,7 @@
 
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
-| NAME | object | 0.0 | 3,221 |  |  |
+| NAME | str | 0.0 | 3,221 |  |  |
 | total_pop | float64 | 0.0 | 3,160 | 117 | 1.004e+07 |
 | median_age | float64 | 0.0 | 316 | 22.2 | 68 |
 | median_hh_income | float64 | 0.0 | 3,098 | 1.228e+04 | 1.471e+05 |
@@ -163,7 +163,7 @@
 | unemployed | float64 | 0.0 | 1,891 | 0 | 3.387e+05 |
 | state | int64 | 0.0 | 52 | 1 | 72 |
 | county | int64 | 0.0 | 326 | 1 | 840 |
-| county_fips | object | 0.0 | 3,221 |  |  |
+| county_fips | str | 0.0 | 3,221 |  |  |
 | acs_year | int64 | 0.0 | 1 | 2020 | 2020 |
 
 ## silver/census_acs_2024.csv
@@ -174,7 +174,7 @@
 
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
-| NAME | object | 0.0 | 3,222 |  |  |
+| NAME | str | 0.0 | 3,222 |  |  |
 | total_pop | float64 | 0.0 | 3,162 | 33 | 9.809e+06 |
 | median_age | float64 | 0.0 | 313 | 21.4 | 86.2 |
 | median_hh_income | float64 | 0.0 | 3,098 | 1.631e+04 | 1.818e+05 |
@@ -189,7 +189,7 @@
 | unemployed | float64 | 0.0 | 1,802 | 0 | 3.781e+05 |
 | state | int64 | 0.0 | 52 | 1 | 72 |
 | county | int64 | 0.0 | 330 | 1 | 840 |
-| county_fips | object | 0.0 | 3,222 |  |  |
+| county_fips | str | 0.0 | 3,222 |  |  |
 | acs_year | int64 | 0.0 | 1 | 2024 | 2024 |
 
 ## silver/nc_accidents_daily_2016_2023.csv
@@ -200,25 +200,25 @@
 
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
-| county_fips | object | 0.0 | 100 |  |  |
-| date | object | 0.0 | 2,475 | 2016-06-21 00:00:00 | 2023-03-31 00:00:00 |
+| county_fips | str | 0.0 | 100 |  |  |
+| date | str | 0.0 | 2,475 | 2016-06-21 00:00:00 | 2023-03-31 00:00:00 |
 | accidents | int64 | 0.0 | 198 | 0 | 270 |
 | accidents_severe | int64 | 0.0 | 34 | 0 | 35 |
 | baseline | float64 | 1.1 | 5,300 | 0 | 101.7 |
-| accidents_rel | float64 | 1.1 | 10,390 | 0.004899 | 32.65 |
+| accidents_rel | float64 | 1.1 | 10,456 | 0.004899 | 32.65 |
 
 ## silver/nc_accidents_daily_live.csv
 
-- File size: 0.00 MB
-- Rows: 100
+- File size: 0.01 MB
+- Rows: 300
 - Columns: 6
 
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
-| county_fips | object | 0.0 | 100 |  |  |
-| date | object | 0.0 | 1 | 2026-11-22 00:00:00 | 2026-11-22 00:00:00 |
-| accidents | int64 | 0.0 | 3 | 0 | 2 |
-| accidents_severe | int64 | 0.0 | 3 | 0 | 2 |
+| county_fips | str | 0.0 | 100 |  |  |
+| date | str | 0.0 | 3 | 2026-12-18 00:00:00 | 2026-12-20 00:00:00 |
+| accidents | int64 | 0.0 | 2 | 0 | 1 |
+| accidents_severe | int64 | 0.0 | 1 | 0 | 0 |
 | baseline | float64 | 100.0 | 0 |  |  |
 | accidents_rel | float64 | 100.0 | 0 |  |  |
 
@@ -230,73 +230,73 @@
 
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
-| county_fips | object | 0.0 | 100 |  |  |
-| date | object | 0.0 | 141 | 2016-09-23 00:00:00 | 2022-11-08 00:00:00 |
+| county_fips | str | 0.0 | 100 |  |  |
+| date | str | 0.0 | 141 | 2016-09-23 00:00:00 | 2022-11-08 00:00:00 |
 | accidents | int64 | 0.0 | 98 | 0 | 146 |
 | accidents_severe | int64 | 0.0 | 10 | 0 | 14 |
 | baseline | float64 | 0.0 | 1,180 | 0 | 58.37 |
-| accidents_rel | float64 | 0.0 | 1,841 | 0.008578 | 24.8 |
+| accidents_rel | float64 | 0.0 | 1,850 | 0.008578 | 24.8 |
 | election | int64 | 0.0 | 3 | 2016 | 2022 |
 
 ## silver/nc_early_votes_daily_20161108.csv
 
-- File size: 0.69 MB
+- File size: 0.67 MB
 - Rows: 15,595
 - Columns: 6
 
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
-| county_desc | object | 0.0 | 100 |  |  |
-| ballot_rtn_dt | object | 0.0 | 64 | 2016-08-26 00:00:00 | 2016-11-08 00:00:00 |
-| voter_party_code | object | 0.0 | 4 |  |  |
-| ballot_req_type | object | 0.0 | 2 |  |  |
+| county_desc | str | 0.0 | 100 |  |  |
+| ballot_rtn_dt | str | 0.0 | 64 | 2016-08-26 00:00:00 | 2016-11-08 00:00:00 |
+| voter_party_code | str | 0.0 | 4 |  |  |
+| ballot_req_type | str | 0.0 | 2 |  |  |
 | n_ballots | int64 | 0.0 | 1,526 | 1 | 1.281e+04 |
-| date | object | 0.0 | 64 | 2016-08-26 00:00:00 | 2016-11-08 00:00:00 |
+| date | str | 0.0 | 64 | 2016-08-26 00:00:00 | 2016-11-08 00:00:00 |
 
 ## silver/nc_early_votes_daily_20201103.csv
 
-- File size: 0.98 MB
+- File size: 0.96 MB
 - Rows: 22,197
 - Columns: 6
 
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
-| county_desc | object | 0.0 | 100 |  |  |
-| ballot_rtn_dt | object | 0.0 | 63 | 2020-08-24 00:00:00 | 2020-11-03 00:00:00 |
-| voter_party_code | object | 0.0 | 6 |  |  |
-| ballot_req_type | object | 0.0 | 2 |  |  |
+| county_desc | str | 0.0 | 100 |  |  |
+| ballot_rtn_dt | str | 0.0 | 63 | 2020-08-24 00:00:00 | 2020-11-03 00:00:00 |
+| voter_party_code | str | 0.0 | 6 |  |  |
+| ballot_req_type | str | 0.0 | 2 |  |  |
 | n_ballots | int64 | 0.0 | 1,784 | 1 | 1.996e+04 |
-| date | object | 0.0 | 63 | 2020-08-24 00:00:00 | 2020-11-03 00:00:00 |
+| date | str | 0.0 | 63 | 2020-08-24 00:00:00 | 2020-11-03 00:00:00 |
 
 ## silver/nc_early_votes_daily_20221108.csv
 
-- File size: 0.65 MB
+- File size: 0.63 MB
 - Rows: 14,623
 - Columns: 6
 
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
-| county_desc | object | 0.0 | 100 |  |  |
-| ballot_rtn_dt | object | 0.0 | 61 | 2022-09-09 00:00:00 | 2022-11-08 00:00:00 |
-| voter_party_code | object | 0.0 | 5 |  |  |
-| ballot_req_type | object | 0.0 | 2 |  |  |
+| county_desc | str | 0.0 | 100 |  |  |
+| ballot_rtn_dt | str | 0.0 | 61 | 2022-09-09 00:00:00 | 2022-11-08 00:00:00 |
+| voter_party_code | str | 0.0 | 5 |  |  |
+| ballot_req_type | str | 0.0 | 2 |  |  |
 | n_ballots | int64 | 0.0 | 1,236 | 1 | 9874 |
-| date | object | 0.0 | 61 | 2022-09-09 00:00:00 | 2022-11-08 00:00:00 |
+| date | str | 0.0 | 61 | 2022-09-09 00:00:00 | 2022-11-08 00:00:00 |
 
 ## silver/nc_early_votes_daily_20241105.csv
 
-- File size: 0.86 MB
+- File size: 0.84 MB
 - Rows: 18,555
 - Columns: 6
 
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
-| county_desc | object | 0.0 | 100 |  |  |
-| ballot_rtn_dt | object | 0.0 | 47 | 2024-09-20 00:00:00 | 2024-11-05 00:00:00 |
-| voter_party_code | object | 0.0 | 9 |  |  |
-| ballot_req_type | object | 0.0 | 2 |  |  |
+| county_desc | str | 0.0 | 100 |  |  |
+| ballot_rtn_dt | str | 0.0 | 47 | 2024-09-20 00:00:00 | 2024-11-05 00:00:00 |
+| voter_party_code | str | 0.0 | 9 |  |  |
+| ballot_req_type | str | 0.0 | 2 |  |  |
 | n_ballots | int64 | 0.0 | 1,832 | 1 | 1.665e+04 |
-| date | object | 0.0 | 47 | 2024-09-20 00:00:00 | 2024-11-05 00:00:00 |
+| date | str | 0.0 | 47 | 2024-09-20 00:00:00 | 2024-11-05 00:00:00 |
 
 ## silver/nc_helene_closures.csv
 
@@ -307,18 +307,18 @@
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
 | incident_id | int64 | 0.0 | 1,305 | 6.868e+05 | 7.251e+05 |
-| closed_at | object | 0.0 | 1,089 |  |  |
-| reopened_at | object | 0.0 | 1,199 |  |  |
-| road_name | object | 0.0 | 591 |  |  |
-| suffix | object | 99.1 | 2 |  |  |
-| common_name | object | 9.1 | 1,055 |  |  |
-| direction | object | 0.0 | 5 |  |  |
-| cross_street | object | 14.3 | 986 |  |  |
-| county | object | 0.0 | 61 |  |  |
-| city | object | 0.0 | 316 |  |  |
+| closed_at | str | 0.0 | 1,089 |  |  |
+| reopened_at | str | 0.0 | 1,199 |  |  |
+| road_name | str | 0.0 | 591 |  |  |
+| suffix | str | 99.1 | 2 |  |  |
+| common_name | str | 9.1 | 1,055 |  |  |
+| direction | str | 0.0 | 5 |  |  |
+| cross_street | str | 14.3 | 986 |  |  |
+| county | str | 0.0 | 61 |  |  |
+| city | str | 0.0 | 316 |  |  |
 | lat | float64 | 0.2 | 1,272 | 34.48 | 36.58 |
 | lon | float64 | 0.2 | 1,278 | -83.53 | -76.33 |
-| county_fips | object | 0.0 | 61 |  |  |
+| county_fips | str | 0.0 | 61 |  |  |
 
 ## silver/nc_road_closures_daily_2024-09-20_2024-11-05.csv
 
@@ -328,35 +328,35 @@
 
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
-| county_fips | object | 0.0 | 100 |  |  |
-| date | object | 0.0 | 47 | 2024-09-20 00:00:00 | 2024-11-05 00:00:00 |
+| county_fips | str | 0.0 | 100 |  |  |
+| date | str | 0.0 | 47 | 2024-09-20 00:00:00 | 2024-11-05 00:00:00 |
 | closures_active | int64 | 0.0 | 80 | 0 | 101 |
 | closures_new | int64 | 0.0 | 28 | 0 | 34 |
 
 ## silver/unemployment_county_monthly.csv
 
-- File size: 45.74 MB
-- Rows: 1,416,207
+- File size: 44.43 MB
+- Rows: 1,419,428
 - Columns: 6
 
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
-| county_fips | object | 0.0 | 3,225 |  |  |
+| county_fips | str | 0.0 | 3,225 |  |  |
 | year | int64 | 0.0 | 37 | 1990 | 2026 |
 | month | int64 | 0.0 | 12 | 1 | 12 |
 | unemp_rate | float64 | 0.0 | 430 | 0 | 59 |
-| unemployed | float64 | 0.0 | 42,503 | 0 | 9.355e+05 |
-| labor_force | float64 | 0.0 | 204,272 | 20 | 5.31e+06 |
+| unemployed | float64 | 0.0 | 42,530 | 0 | 9.355e+05 |
+| labor_force | float64 | 0.0 | 204,552 | 20 | 5.31e+06 |
 
 ## silver/unemployment_election_features.csv
 
-- File size: 0.46 MB
+- File size: 0.44 MB
 - Rows: 22,536
 - Columns: 4
 
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
-| county_fips | object | 0.0 | 3,225 |  |  |
+| county_fips | str | 0.0 | 3,225 |  |  |
 | unemp_rate_oct | float64 | 0.0 | 216 | 1 | 28.4 |
 | unemp_change_12m | float64 | 0.0 | 193 | -24.7 | 16 |
 | election_year | int64 | 0.0 | 7 | 2000 | 2024 |
@@ -369,8 +369,8 @@
 
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
-| county_fips | object | 0.0 | 100 |  |  |
-| date | object | 0.0 | 47 | 2016-09-23 00:00:00 | 2016-11-08 00:00:00 |
+| county_fips | str | 0.0 | 100 |  |  |
+| date | str | 0.0 | 47 | 2016-09-23 00:00:00 | 2016-11-08 00:00:00 |
 | weather_code | int64 | 0.0 | 10 | 0 | 65 |
 | temperature_2m_max | float64 | 0.0 | 206 | 6.9 | 33.6 |
 | temperature_2m_min | float64 | 0.0 | 225 | 1.1 | 24.7 |
@@ -387,11 +387,11 @@
 
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
-| county_fips | object | 0.0 | 100 |  |  |
-| date | object | 0.0 | 47 | 2020-09-18 00:00:00 | 2020-11-03 00:00:00 |
+| county_fips | str | 0.0 | 100 |  |  |
+| date | str | 0.0 | 47 | 2020-09-18 00:00:00 | 2020-11-03 00:00:00 |
 | weather_code | int64 | 0.0 | 10 | 0 | 65 |
-| temperature_2m_max | float64 | 0.0 | 215 | 1.7 | 30.2 |
-| temperature_2m_min | float64 | 0.0 | 250 | -7.4 | 22.6 |
+| temperature_2m_max | float64 | 0.0 | 214 | 1.7 | 30.2 |
+| temperature_2m_min | float64 | 0.0 | 243 | -7.4 | 22.5 |
 | precipitation_sum | float64 | 0.0 | 406 | 0 | 86.2 |
 | rain_sum | float64 | 0.0 | 406 | 0 | 86.2 |
 | snowfall_sum | float64 | 0.0 | 1 | 0 | 0 |
@@ -405,10 +405,10 @@
 
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
-| county_fips | object | 0.0 | 100 |  |  |
-| date | object | 0.0 | 47 | 2022-09-23 00:00:00 | 2022-11-08 00:00:00 |
+| county_fips | str | 0.0 | 100 |  |  |
+| date | str | 0.0 | 47 | 2022-09-23 00:00:00 | 2022-11-08 00:00:00 |
 | weather_code | int64 | 0.0 | 11 | 0 | 71 |
-| temperature_2m_max | float64 | 0.0 | 226 | -0.5 | 30.5 |
+| temperature_2m_max | float64 | 0.0 | 225 | -0.5 | 30.3 |
 | temperature_2m_min | float64 | 0.0 | 237 | -6.6 | 21.4 |
 | precipitation_sum | float64 | 0.0 | 285 | 0 | 116.1 |
 | rain_sum | float64 | 0.0 | 285 | 0 | 116.1 |
@@ -423,11 +423,11 @@
 
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
-| county_fips | object | 0.0 | 100 |  |  |
-| date | object | 0.0 | 47 | 2024-09-20 00:00:00 | 2024-11-05 00:00:00 |
+| county_fips | str | 0.0 | 100 |  |  |
+| date | str | 0.0 | 47 | 2024-09-20 00:00:00 | 2024-11-05 00:00:00 |
 | weather_code | int64 | 0.0 | 13 | 0 | 75 |
-| temperature_2m_max | float64 | 0.0 | 224 | 3.4 | 32.2 |
-| temperature_2m_min | float64 | 0.0 | 254 | -3.2 | 24.7 |
+| temperature_2m_max | float64 | 0.0 | 226 | 3.4 | 32.3 |
+| temperature_2m_min | float64 | 0.0 | 256 | -3.3 | 24.7 |
 | precipitation_sum | float64 | 0.0 | 305 | 0 | 181.3 |
 | rain_sum | float64 | 0.0 | 304 | 0 | 181.3 |
 | snowfall_sum | float64 | 0.0 | 9 | 0 | 2.8 |
@@ -514,18 +514,18 @@
 | column | dtype | % missing | unique | min | max |
 |---|---|---|---|---|---|
 | county_fips | str | 0.0 | 100 |  |  |
-| date | str | 0.0 | 1 | 2026-11-23 00:00:00 | 2026-11-23 00:00:00 |
+| date | str | 0.0 | 1 | 2026-12-20 00:00:00 | 2026-12-20 00:00:00 |
 | n_warnings | int64 | 0.0 | 1 | 0 | 0 |
 | n_watches | int64 | 0.0 | 1 | 0 | 0 |
-| n_advisories | int64 | 0.0 | 2 | 0 | 1 |
-| max_significance | int64 | 0.0 | 2 | 0 | 1 |
-| flood_alert | int64 | 0.0 | 2 | 0 | 1 |
+| n_advisories | int64 | 0.0 | 1 | 0 | 0 |
+| max_significance | int64 | 0.0 | 1 | 0 | 0 |
+| flood_alert | int64 | 0.0 | 1 | 0 | 0 |
 | wind_alert | int64 | 0.0 | 1 | 0 | 0 |
 | winter_alert | int64 | 0.0 | 1 | 0 | 0 |
 | tropical_alert | int64 | 0.0 | 1 | 0 | 0 |
 | heat_alert | int64 | 0.0 | 1 | 0 | 0 |
 | storm_alert | int64 | 0.0 | 1 | 0 | 0 |
-| fog_alert | int64 | 0.0 | 2 | 0 | 1 |
+| fog_alert | int64 | 0.0 | 1 | 0 | 0 |
 
 ## bronze/nws_history/NC_2016-09-23_2016-11-08.csv
 
@@ -587,7 +587,7 @@
 
 ## silver/nc_alerts_election_windows.csv
 
-- File size: 0.85 MB
+- File size: 0.83 MB
 - Rows: 18,800
 - Columns: 14
 
@@ -610,7 +610,7 @@
 
 ## silver/nc_alerts_events.csv
 
-- File size: 0.33 MB
+- File size: 0.32 MB
 - Rows: 3,983
 - Columns: 9
 
@@ -799,3 +799,128 @@
 | ugc | object | 0.0 | 285 |  |  |
 | county_fips | object | 0.0 | 278 |  |  |
 | area_desc | str | 0.0 | 285 |  |  |
+
+## bronze/census_acs/acs5_2012.csv
+
+- File size: 0.33 MB
+- Rows: 3,221
+- Columns: 17
+
+| column | dtype | % missing | unique | min | max |
+|---|---|---|---|---|---|
+| NAME | str | 0.0 | 3,221 |  |  |
+| total_pop | int64 | 0.0 | 3,161 | 66 | 9.84e+06 |
+| median_age | float64 | 0.0 | 293 | 21.7 | 63 |
+| median_hh_income | int64 | 0.0 | 3,048 | 1.209e+04 | 1.228e+05 |
+| edu_pop_25plus | int64 | 0.0 | 3,120 | 65 | 6.38e+06 |
+| edu_bachelors | int64 | 0.0 | 2,535 | 0 | 1.229e+06 |
+| edu_masters | int64 | 0.0 | 1,983 | 0 | 4.184e+05 |
+| edu_professional | int64 | 0.0 | 1,145 | 0 | 1.531e+05 |
+| edu_doctorate | int64 | 0.0 | 975 | 0 | 7.936e+04 |
+| commuters_total | int64 | 0.0 | 3,081 | 55 | 4.384e+06 |
+| commuters_public_transit | int64 | 0.0 | 794 | 0 | 6.571e+05 |
+| civilian_labor_force | int64 | 0.0 | 3,093 | 54 | 5.04e+06 |
+| unemployed | int64 | 0.0 | 2,241 | 0 | 5.446e+05 |
+| state | int64 | 0.0 | 52 | 1 | 72 |
+| county | int64 | 0.0 | 325 | 1 | 840 |
+| county_fips | str | 0.0 | 3,221 |  |  |
+| acs_year | int64 | 0.0 | 1 | 2012 | 2012 |
+
+## silver/census_acs_2012.csv
+
+- File size: 0.40 MB
+- Rows: 3,221
+- Columns: 17
+
+| column | dtype | % missing | unique | min | max |
+|---|---|---|---|---|---|
+| NAME | str | 0.0 | 3,221 |  |  |
+| total_pop | float64 | 0.0 | 3,161 | 66 | 9.84e+06 |
+| median_age | float64 | 0.0 | 293 | 21.7 | 63 |
+| median_hh_income | float64 | 0.0 | 3,048 | 1.209e+04 | 1.228e+05 |
+| edu_pop_25plus | float64 | 0.0 | 3,120 | 65 | 6.38e+06 |
+| edu_bachelors | float64 | 0.0 | 2,535 | 0 | 1.229e+06 |
+| edu_masters | float64 | 0.0 | 1,983 | 0 | 4.184e+05 |
+| edu_professional | float64 | 0.0 | 1,145 | 0 | 1.531e+05 |
+| edu_doctorate | float64 | 0.0 | 975 | 0 | 7.936e+04 |
+| commuters_total | float64 | 0.0 | 3,081 | 55 | 4.384e+06 |
+| commuters_public_transit | float64 | 0.0 | 794 | 0 | 6.571e+05 |
+| civilian_labor_force | float64 | 0.0 | 3,093 | 54 | 5.04e+06 |
+| unemployed | float64 | 0.0 | 2,241 | 0 | 5.446e+05 |
+| state | int64 | 0.0 | 52 | 1 | 72 |
+| county | int64 | 0.0 | 325 | 1 | 840 |
+| county_fips | str | 0.0 | 3,221 |  |  |
+| acs_year | int64 | 0.0 | 1 | 2012 | 2012 |
+
+## silver/nc_voter_history_counts.csv
+
+- File size: 0.28 MB
+- Rows: 7,157
+- Columns: 5
+
+| column | dtype | % missing | unique | min | max |
+|---|---|---|---|---|---|
+| election | int64 | 0.0 | 3 | 2020 | 2024 |
+| county_desc | str | 0.0 | 100 |  |  |
+| voting_method | str | 0.0 | 10 |  |  |
+| party | str | 0.0 | 4 |  |  |
+| n_voters | int64 | 0.0 | 2,449 | 1 | 1.869e+05 |
+
+## bronze/nws_alerts/alerts_20261221_021357.jsonl
+
+- File size: 0.83 MB
+- Rows: 1,484
+- Columns: 13
+
+| column | dtype | % missing | unique | min | max |
+|---|---|---|---|---|---|
+| polled_at | datetime64[us, UTC] | 0.0 | 2 | 2026-12-21 02:13:57 | 2026-12-21 02:14:57 |
+| id | str | 0.0 | 742 |  |  |
+| event | str | 0.0 | 38 |  |  |
+| severity | str | 0.0 | 5 |  |  |
+| urgency | str | 0.0 | 5 |  |  |
+| effective | str | 0.0 | 161 |  |  |
+| onset | str | 0.1 | 167 | 2026-12-16 12:00:00 | 2026-12-25 07:00:00 |
+| ends | str | 3.1 | 128 |  |  |
+| expires | str | 0.0 | 116 | 2026-12-17 06:15:00 | 2026-12-23 01:00:00 |
+| vtec | object | 0.0 | 566 |  |  |
+| ugc | object | 0.0 | 505 |  |  |
+| county_fips | object | 0.0 | 455 |  |  |
+| area_desc | str | 0.0 | 505 |  |  |
+
+## bronze/drivenc_events/events_20261221_021458.jsonl
+
+- File size: 0.39 MB
+- Rows: 842
+- Columns: 15
+
+| column | dtype | % missing | unique | min | max |
+|---|---|---|---|---|---|
+| polled_at | datetime64[us, UTC] | 0.0 | 2 | 2026-12-21 02:14:59 | 2026-12-21 02:16:00 |
+| ID | int64 | 0.0 | 421 | 2.02e+06 | 2.683e+06 |
+| RoadwayName | str | 0.0 | 268 |  |  |
+| DirectionOfTravel | str | 0.0 | 7 |  |  |
+| EventType | str | 0.0 | 5 |  |  |
+| EventSubType | str | 0.0 | 12 |  |  |
+| IsFullClosure | bool | 0.0 | 2 | 0 | 1 |
+| Severity | str | 0.0 | 6 |  |  |
+| County | str | 0.0 | 74 |  |  |
+| Latitude | float64 | 0.0 | 420 | 33.96 | 36.55 |
+| Longitude | float64 | 0.0 | 420 | -84.07 | -76.25 |
+| StartDate | str | 0.0 | 236 | 2022-01-23 01:00:00 | 2027-06-07 13:00:00 |
+| PlannedEndDate | str | 0.7 | 205 | 2026-12-15 22:00:00 | 2032-08-01 21:00:00 |
+| LastUpdated | str | 0.0 | 420 | 2026-05-11 15:16:42 | 2026-12-21 00:37:08 |
+| county_fips | int64 | 0.0 | 74 | 3.7e+04 | 3.72e+04 |
+
+## silver/nc_election_day_votes.csv
+
+- File size: 0.03 MB
+- Rows: 1,198
+- Columns: 4
+
+| column | dtype | % missing | unique | min | max |
+|---|---|---|---|---|---|
+| election | int64 | 0.0 | 3 | 2020 | 2024 |
+| county_desc | str | 0.0 | 100 |  |  |
+| party | str | 0.0 | 4 |  |  |
+| n_voters | int64 | 0.0 | 986 | 2 | 7.657e+04 |
