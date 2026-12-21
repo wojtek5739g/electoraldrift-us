@@ -25,6 +25,7 @@ import batch_census_acs  # noqa: E402
 import batch_county_centroids  # noqa: E402
 import batch_medsl  # noqa: E402
 import batch_nc_absentee  # noqa: E402
+import batch_nc_voter_history  # noqa: E402
 import batch_nws_history  # noqa: E402
 import batch_ncdot_helene  # noqa: E402
 import batch_open_meteo  # noqa: E402
@@ -45,6 +46,7 @@ STEPS = [
     ("nc_absentee", batch_nc_absentee.run),  # 2024
     *[(f"nc_absentee_{y}", lambda d=d: batch_nc_absentee.run(d.replace("-", "_")))
       for y, (_, d) in WINDOWS.items()],
+    ("nc_voter_history", batch_nc_voter_history.run),  # election-day votes, 2016-2024 (large file)
     # weather
     ("open_meteo", batch_open_meteo.run),  # NC 2024 window
     *[(f"open_meteo_{y}", lambda a=a, b=b: batch_open_meteo.run("NC", a, b))
@@ -70,7 +72,7 @@ def main() -> int:
     p.add_argument("--skip-bls", action="store_true")
     p.add_argument("--only", nargs="+", choices=[name for name, _ in STEPS])
     a = p.parse_args()
-    skip = {n for n, _ in STEPS if n.startswith("nc_absentee")} if a.skip_nc else set()
+    skip = {n for n, _ in STEPS if n.startswith(("nc_absentee", "nc_voter_history"))} if a.skip_nc else set()
     if a.skip_bls:
         skip.add("bls_laus")
     steps = [s for s in STEPS if (a.only is None or s[0] in a.only) and s[0] not in skip]
