@@ -1,6 +1,9 @@
 # Copy to terraform.tfvars and fill in. terraform.tfvars is git-ignored.
 region              = "WAW1"
-flavor              = "b3-8"
+ovh_project_id      = "YOUR_PUBLIC_CLOUD_PROJECT_ID"   # = OS_TENANT_ID in openrc.sh
+flavor              = "d2-4"                           # must match the existing app VM
+data_flavor         = "d2-8"
 admin_cidr          = "YOUR.PUBLIC.IP.HERE/32"
-ssh_public_key_path = "~/.ssh/id_ed25519.pub"
-repo_branch         = "main"
+ssh_public_key_path = "~/.ssh/id_ed25519.pub"          # the key the app VM was created with
+repo_branch         = "milestone3-cloudification"
+domain              = "electoraldrift.pl"

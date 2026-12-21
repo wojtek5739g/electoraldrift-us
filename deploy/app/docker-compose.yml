@@ -1,0 +1,70 @@
+# ElectoralDrift US - APP VM (public): web app + serving database.
+# Run from the repository root:
+#   docker compose --env-file .env -f deploy/app/docker-compose.yml up -d --build
+# Paths below are relative to this file. The project name stays "electoraldrift", so after the move
+# from the repository root the existing containers and volumes (Caddy certificates) are reused.
+name: electoraldrift
+
+services:
+  backend:
+    build: ../../app/backend
+    restart: unless-stopped
+    environment:
+      CORS_ORIGINS: "https://${SITE_ADDRESS:-localhost}"
+      DATABASE_URL: "postgresql://electoraldrift:${POSTGRES_PASSWORD:-change-me}@postgres:5432/electoraldrift"
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  frontend:
+    build: ../../app/frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    expose:
+      - "80"
+
+  # HTTPS: Caddy gets and renews a Let's Encrypt certificate for SITE_ADDRESS
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - frontend
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  # Serving database. Published ONLY on the private-network IP (PRIVATE_IP=10.10.0.10 on OVHcloud),
+  # so the data VM can write to it and the internet cannot reach it. Without PRIVATE_IP: localhost only.
+  postgres:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: electoraldrift
+      POSTGRES_USER: electoraldrift
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+    ports:
+      - "${PRIVATE_IP:-127.0.0.1}:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U electoraldrift -d electoraldrift"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  caddy_data:
+  caddy_config:
+  pgdata:

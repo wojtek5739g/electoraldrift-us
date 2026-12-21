@@ -82,3 +82,5 @@ desktop.ini
 
 # Claude Code local settings
 .claude/settings.local.json
+# Trained models: stored in the lakehouse bucket (models/), not in git
+models/

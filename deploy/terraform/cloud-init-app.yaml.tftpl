@@ -28,6 +28,6 @@ runcmd:
     fi
     echo "SITE_ADDRESS=$DOMAIN" > /opt/electoraldrift/.env
   - chown -R ubuntu:ubuntu /opt/electoraldrift
-  - cd /opt/electoraldrift && docker compose up -d --build
+  - cd /opt/electoraldrift && docker compose --env-file .env -f deploy/app/docker-compose.yml up -d --build
 
 final_message: "ElectoralDrift VM ready after $UPTIME seconds"

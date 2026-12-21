@@ -1,0 +1,4 @@
+# Shell scripts and cloud-init templates run on Linux: always LF line endings
+*.sh     text eol=lf
+*.tftpl  text eol=lf
+Dockerfile text eol=lf
