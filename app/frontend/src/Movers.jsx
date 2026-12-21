@@ -6,7 +6,6 @@ const TABS = [
   { id: "dem", label: "Toward DEM" },
 ];
 const OPEN_KEY = "edus-movers-open";
-const time = (iso) => new Date(iso).toLocaleTimeString("en-GB");
 const pp = (m) => `${m > 0 ? "R" : "D"} +${Math.abs(m).toFixed(2)}`;
 const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n).toLocaleString("en-US")}`;
 
@@ -14,8 +13,8 @@ function readOpen() {
   try { return localStorage.getItem(OPEN_KEY) !== "0"; } catch { return true; }
 }
 
-/** Top 10 counties by margin change between the selected timeline point and the one before it. */
-export default function Movers({ current, previous, names }) {
+/** Top 10 counties by margin change between two predictions (here: the nowcast vs certified 2024). */
+export default function Movers({ current, previous, names, label }) {
   const [open, setOpen] = useState(readOpen);
   const [tab, setTab] = useState("abs");
 
@@ -30,13 +29,14 @@ export default function Movers({ current, previous, names }) {
     if (!current || !previous) return [];
     const all = Object.entries(current.counties).map(([fips, c]) => {
       const p = previous.counties[fips];
+      if (!p) return null;
       return {
         fips, name: names[fips] ?? fips, margin: c.margin_pp,
         delta: c.margin_pp - p.margin_pp,             // > 0 = moved toward REP
         dRep: c.rep - p.rep, dDem: c.dem - p.dem,
         flipped: Math.sign(c.margin_pp) !== Math.sign(p.margin_pp),
       };
-    });
+    }).filter(Boolean);
     const sorted =
       tab === "rep" ? all.filter((r) => r.delta > 0).sort((a, b) => b.delta - a.delta)
       : tab === "dem" ? all.filter((r) => r.delta < 0).sort((a, b) => a.delta - b.delta)
@@ -50,14 +50,14 @@ export default function Movers({ current, previous, names }) {
     <div className={open ? "movers open" : "movers"}>
       <button className="mv-head" onClick={toggle} aria-expanded={open}>
         <span>Top 10 movers</span>
-        {current && previous && <small>{time(previous.ts)} → {time(current.ts)}</small>}
+        {current && previous && label && <small>{label}</small>}
         <span className="mv-chev" aria-hidden="true">{open ? "▾" : "▸"}</span>
       </button>
 
       {open && (
         <div className="mv-body">
           {!previous ? (
-            <p className="mv-empty">{current ? "This is the 2024 baseline. Movers appear from prediction #1." : "Start the simulation to see movers."}</p>
+            <p className="mv-empty">Loading the nowcast…</p>
           ) : (
             <>
               <div className="mv-tabs" role="tablist">

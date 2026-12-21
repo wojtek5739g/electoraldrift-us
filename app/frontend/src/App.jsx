@@ -3,10 +3,10 @@ import DeckGL from "@deck.gl/react";
 import { FlyToInterpolator, WebMercatorViewport } from "@deck.gl/core";
 import { GeoJsonLayer } from "@deck.gl/layers";
 import { Map } from "react-map-gl/maplibre";
-import Timeline from "./Timeline.jsx";
 import Movers from "./Movers.jsx";
 import CountySearch from "./CountySearch.jsx";
-import { useSimulation } from "./useSimulation.js";
+import Scenarios from "./Scenarios.jsx";
+import { DEFAULT_SCENARIO, useNowcast } from "./useNowcast.js";
 
 const BASEMAP = "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json";
 const NC_VIEW = { longitude: -79.4, latitude: 35.25, zoom: 6.4, pitch: 0, bearing: 0 };
@@ -16,18 +16,13 @@ const STATES = [{ id: "NC", label: "North Carolina", enabled: true }, { id: "ALL
 const YEARS = [{ id: 2024, enabled: true }, { id: 2020, enabled: false }, { id: 2016, enabled: false }, { id: 2012, enabled: false }];
 const MODES = [
   { id: "results", label: "Certified results", enabled: true },
-  { id: "live", label: "Live prediction (60 s)", enabled: true },
+  { id: "nowcast", label: "Nowcast: the election held today", enabled: true },
   { id: "absentee", label: "NC early & mail ballots", enabled: false },
 ];
 const OVERLAYS = [
   { id: "nws", label: "NWS weather alerts" },
   { id: "faa", label: "FAA airport status" },
   { id: "disinfo", label: "Disinformation signals" },
-];
-const SLIDERS = [
-  { id: "rain", label: "Precipitation on election day", unit: "mm" },
-  { id: "unemp", label: "Unemployment change", unit: "pp" },
-  { id: "delay", label: "Flight delays", unit: "min" },
 ];
 
 const fmt = (n) => (n ?? 0).toLocaleString("en-US");
@@ -65,9 +60,10 @@ export default function App() {
   const [error, setError] = useState(null);
   const [hover, setHover] = useState(null);
   const [mode, setMode] = useState("results");
-  const live = mode === "live";
-  const sim = useSimulation(live);
-  const point = live ? sim.selected : null;
+  const live = mode === "nowcast";
+  const [scenario, setScenario] = useState(DEFAULT_SCENARIO);
+  const now = useNowcast(live, scenario);
+  const point = live ? now.result : null;
   const [selectedFips, setSelectedFips] = useState(null);
   const [viewState, setViewState] = useState(NC_VIEW);
   const mapRef = useRef(null);
@@ -90,7 +86,7 @@ export default function App() {
     ]).then(([g, s]) => { setGeo(g); setSummary(s); }).catch((e) => setError(String(e)));
   }, []);
 
-  // In Live mode, overlay the selected timeline point's county numbers onto the polygons.
+  // In nowcast mode, overlay the predicted county numbers onto the polygons.
   const shown = useMemo(() => {
     if (!geo || !point) return geo;
     return { ...geo, features: geo.features.map((f) => ({ ...f, properties: { ...f.properties, ...point.counties[f.properties.fips] } })) };
@@ -103,18 +99,20 @@ export default function App() {
   const searchList = useMemo(() => (shown?.features ?? []).map((f) => ({ fips: f.properties.fips, name: f.properties.name, margin: f.properties.margin_pp })), [shown]);
   const selectedFeature = shown?.features.find((f) => f.properties.fips === selectedFips) ?? null;
 
-  // Counties whose winner changed between the previous and the selected timeline point.
+  // Certified 2024 results in the same shape as the nowcast, the reference for flips and movers.
+  const base2024 = useMemo(() => geo && { counties: Object.fromEntries(geo.features.map((f) => [f.properties.fips, f.properties])) }, [geo]);
+  // Counties whose predicted winner differs from the certified 2024 winner.
   const flipped = useMemo(() => {
-    if (!point || !sim.previous || !shown) return [];
+    if (!point || !base2024 || !shown) return [];
     return shown.features.filter((f) => {
-      const a = sim.previous.counties[f.properties.fips]?.margin_pp, b = point.counties[f.properties.fips]?.margin_pp;
+      const a = base2024.counties[f.properties.fips]?.margin_pp, b = point.counties[f.properties.fips]?.margin_pp;
       return a != null && b != null && Math.sign(a) !== Math.sign(b);
     });
-  }, [shown, point, sim.previous]);
+  }, [shown, point, base2024]);
   const flippedSet = useMemo(() => new Set(flipped.map((f) => f.properties.fips)), [flipped]);
 
   // When a new set of flips appears, pulse it for PULSE_MS, then keep a steady glow.
-  const flipKey = flipped.length ? `${sim.meta?.started_at}:${point?.seq}` : "";
+  const flipKey = flipped.map((f) => f.properties.fips).join(",");
   useEffect(() => {
     if (!flipKey) return;
     let raf;
@@ -135,7 +133,7 @@ export default function App() {
     const el = mapRef.current;
     if (!fly || !f || !el) return;
     const [x0, y0, x1, y1] = bbox(f.geometry);
-    const pad = { top: 60, left: 340, bottom: live ? 170 : 60, right: live ? 360 : 60 };
+    const pad = { top: 60, left: 340, bottom: 60, right: live ? 360 : 60 };
     const fits = el.clientWidth > pad.left + pad.right + 50 && el.clientHeight > pad.top + pad.bottom + 50;
     const vp = new WebMercatorViewport({ width: el.clientWidth, height: el.clientHeight })
       .fitBounds([[x0, y0], [x1, y1]], { padding: fits ? pad : 20 });
@@ -188,14 +186,14 @@ export default function App() {
     <div className={panelOpen ? "app" : "app panel-closed"}>
       <aside className="panel" id="side-panel" inert={!panelOpen} aria-hidden={!panelOpen}>
         <h1>ElectoralDrift <span>US</span></h1>
-        <p className="sub">2024 presidential election · {live ? "live predictions (mock)" : "county results"}</p>
+        <p className="sub">{live ? "Nowcast · presidential election held today" : "2024 presidential election · county results"}</p>
         <p className="about">
-          ElectoralDrift maps how US election outcomes could drift as conditions change. Today it shows certified
-          2024 North Carolina results by county and a per-user simulation that refreshes predicted margins every
-          60 s, with flipped counties and the biggest movers highlighted.
-          <span className="about-next"> Coming next: live model predictions driven by weather alerts, traffic
-          accidents, unemployment, early-vote data and disinformation signals; what-if scenarios; past elections;
-          and all 50 states with the 270-vote Electoral College tally.</span>
+          ElectoralDrift maps how US election outcomes could drift as conditions change. The nowcast treats today
+          as election day: early and mail ballots stay as cast in 2024, county margins come from Model 1
+          (county swing), and the election-day vote reacts to weather, NWS alerts and road accidents (Model 2).
+          Move the sliders to see what-if scenarios.
+          <span className="about-next"> Coming next: live weather forecasts and alerts streamed every few minutes,
+          a "prediction at" time bar, past elections, and all 50 states with the 270-vote Electoral College tally.</span>
         </p>
 
         <section>
@@ -237,15 +235,7 @@ export default function App() {
           ))}
         </section>
 
-        <section>
-          <h2>Scenarios</h2>
-          {SLIDERS.map((s) => (
-            <label key={s.id} className="slider disabled">
-              <Soon>{s.label}</Soon>
-              <input type="range" min="-10" max="10" defaultValue="0" disabled />
-            </label>
-          ))}
-        </section>
+        <Scenarios scenario={scenario} setScenario={setScenario} info={now.info} enabled={live} />
 
         <section className="disabled-block" aria-disabled="true">
           <h2><Soon>Electoral votes (270 to win)</Soon></h2>
@@ -253,8 +243,23 @@ export default function App() {
         </section>
 
         <section>
-          <h2>Statewide{point && ` · ${point.kind === "baseline" ? "baseline" : "predicted"} ${new Date(point.ts).toLocaleTimeString("en-GB")}`}</h2>
+          <h2>Statewide{live ? ` · nowcast${now.loading ? " …" : ""}` : " · certified 2024"}</h2>
           {error && <p className="error">Could not load data: {error}</p>}
+          {live && now.error && <p className="error">Nowcast not available: {now.error}</p>}
+          {live && point && (
+            <div className="nowsum">
+              <div className={point.summary.margin_pp > 0 ? "rep big" : "dem big"}>{marginText(point.summary.margin_pp)}</div>
+              <div className="range">95% range from the weather and alert effects: {marginText(point.summary.margin_pp_low)} to {marginText(point.summary.margin_pp_high)}</div>
+              <table className="sum ref">
+                <tbody>
+                  <tr><td>Same swing, base-day weather</td><td>{marginText(point.summary.margin_pp_model1)}</td></tr>
+                  <tr><td>Certified 2024</td><td>{marginText(point.summary.margin_pp_2024)}</td></tr>
+                  <tr><td>Counties won</td><td><span className="rep">R {point.summary.counties_rep}</span> · <span className="dem">D {point.summary.counties_dem}</span></td></tr>
+                  <tr><td>Election-day ballots</td><td>{fmt(point.summary.election_day_ballots)}</td></tr>
+                </tbody>
+              </table>
+            </div>
+          )}
           {shownSummary && (
             <table className="sum">
               <tbody>
@@ -268,8 +273,9 @@ export default function App() {
           <div className="legend">
             <span>D +40</span><div className="ramp" /><span>R +40</span>
           </div>
-          {live && <div className="legend"><i className="swatch-flip" /> County flipped since the previous prediction</div>}
-          <p className="src">Source: MIT Election Data + Science Lab; US Census boundaries.{live && " Live predictions are mock data (random walk)."}</p>
+          {live && <div className="legend"><i className="swatch-flip" /> Predicted winner differs from 2024</div>}
+          <p className="src">Source: MIT Election Data + Science Lab; US Census boundaries.{live && point &&
+            ` Nowcast: Model 1 ${point.meta.model1}; Model 2 ${point.meta.model2}; NCSBE ballots; Open-Meteo; IEM NWS alerts. Inputs built ${new Date(point.meta.generated_at).toLocaleString("en-GB")}.`}</p>
         </section>
       </aside>
 
@@ -302,7 +308,11 @@ export default function App() {
                       {flippedSet.has(c.fips) && <em className="mv-flip">flipped</em>}
                       <button className="ccard-x" onClick={() => setSelectedFips(null)} aria-label="Clear selected county">×</button>
                     </div>
-                    <div className={c.margin_pp > 0 ? "rep" : "dem"}>Margin {marginText(c.margin_pp)}</div>
+                    <div className={c.margin_pp > 0 ? "rep" : "dem"}>{live ? "Predicted margin" : "Margin"} {marginText(c.margin_pp)}</div>
+                    {live && c.margin_pp_2024 != null && (
+                      <div className="ccard-ref">2024: {marginText(c.margin_pp_2024)} · range {marginText(c.margin_pp_low)} to {marginText(c.margin_pp_high)}
+                        {c.alerts?.length > 0 && <> · alerts: {c.alerts.join(", ")}</>}</div>
+                    )}
                     <table className="sum">
                       <tbody>
                         <tr><td className="rep">Rep</td><td>{fmt(c.rep)}</td><td>{(c.rep / c.total * 100).toFixed(2)}%</td></tr>
@@ -317,12 +327,12 @@ export default function App() {
             </div>
           )}
         </div>
-        {live && <Movers current={sim.selected} previous={sim.previous} names={countyNames} />}
-        {live && <Timeline sim={sim} />}
+        {live && <Movers current={point} previous={base2024} names={countyNames} label="nowcast vs certified 2024" />}
         {hp && (
           <div className="tip" style={{ left: hover.x + 12, top: hover.y + 12 }}>
             <strong>{hp.name} County</strong>
-            <div>Margin: {hp.margin_pp > 0 ? "R" : "D"} +{Math.abs(hp.margin_pp).toFixed(2)}</div>
+            <div>{live ? "Predicted margin" : "Margin"}: {marginText(hp.margin_pp)}</div>
+            {live && hp.margin_pp_2024 != null && <div>2024: {marginText(hp.margin_pp_2024)}</div>}
             <div className="rep">Rep: {fmt(hp.rep)}</div>
             <div className="dem">Dem: {fmt(hp.dem)}</div>
             <div>Other: {fmt(hp.other)}</div>

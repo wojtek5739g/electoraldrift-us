@@ -11,6 +11,6 @@ ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 \
 
 COPY requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt \
-      "pyspark==3.5.3" "delta-spark==3.2.1" boto3 catboost scikit-learn
+      "pyspark==3.5.3" "delta-spark==3.2.1" boto3 catboost scikit-learn "psycopg[binary]>=3.2"
 
 WORKDIR /workspace

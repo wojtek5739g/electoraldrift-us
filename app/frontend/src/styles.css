@@ -128,3 +128,21 @@ button:disabled, input:disabled, .disabled, .disabled-block {
 .finder .ccard { margin-top: 10px; padding: 10px 0 0; border: 0; border-top: 1px solid #eceff2; border-radius: 0; }
 .about { margin: 0 0 14px; font-size: 12px; line-height: 1.5; color: #4b5563; }
 .about-next { color: #6b7280; }
+
+/* Nowcast: statewide headline, scenario sliders and effect labels. */
+.nowsum { margin-bottom: 10px; }
+.nowsum .big { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
+.nowsum .range { font-size: 11px; color: #6b7280; margin: 2px 0 8px; }
+.sum.ref { font-size: 12px; color: #4b5563; }
+.sl-head { display: flex; justify-content: space-between; gap: 8px; }
+.sl-head b { font-variant-numeric: tabular-nums; font-weight: 600; }
+.eff { display: block; font-size: 11px; color: #6b7280; line-height: 1.35; }
+.eff em { font-style: normal; color: #9ca3af; }
+.caveat { display: block; font-size: 11px; color: #92400e; line-height: 1.35; }
+.alerts { margin-top: 6px; }
+.alert-row { align-items: flex-start; }
+.alert-row input { margin-top: 3px; }
+.reset { float: right; border: 1px solid #d5d9de; background: #fff; border-radius: 6px; padding: 1px 8px; font-size: 11px; text-transform: none; letter-spacing: 0; color: #4b5563; }
+.hint { font-size: 12px; color: #6b7280; margin: 0 0 6px; }
+.ccard-ref { font-size: 11px; color: #6b7280; margin: 2px 0 6px; }
+.alerts > .sl-head { font-size: 13px; margin-bottom: 2px; }
