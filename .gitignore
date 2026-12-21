@@ -1,5 +1,7 @@
 # Local data, logs, scratch
 data/
+# ...but deploy/data holds the data VM's Docker setup, not data
+!/deploy/data/
 logs/
 /tmp/pdfs/
 tmp/
@@ -31,7 +33,9 @@ htmlcov/
 # Secrets / env (keep *.example templates)
 .env
 .env.*
+*.env
 !.env.example
+*openrc*
 *.pem
 *.key
 

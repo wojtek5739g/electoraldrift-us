@@ -1,0 +1,23 @@
+# ElectoralDrift US - DATA VM (no public services): batch jobs (Spark) and model training.
+# Run from the repository root, e.g.:
+#   docker compose --env-file .env -f deploy/data/docker-compose.yml build
+#   docker compose --env-file .env -f deploy/data/docker-compose.yml run --rm jobs python run_samples.py
+# Milestone 4 adds: redpanda, producers, spark-streaming.
+name: electoraldrift-data
+
+services:
+  jobs:
+    build:
+      context: ../..
+      dockerfile: deploy/data/Dockerfile
+    env_file:
+      - path: ../../.env      # S3 keys, bucket, DATABASE_URL (written by deploy/scripts/push_env.sh)
+        required: false
+    working_dir: /workspace
+    volumes:
+      - ../..:/workspace        # the repository checkout: code + local data/ cache
+      - ivy_cache:/root/.ivy2   # Spark package cache (Delta Lake, hadoop-aws)
+    profiles: ["jobs"]          # not started by "up"; run on demand with "run --rm jobs ..."
+
+volumes:
+  ivy_cache:
