@@ -63,12 +63,13 @@ All tests are automated with Python \textbf{unittest} and stored in the reposito
 \item \textbf{Model evaluation} (Section~\ref{sec:eval}) compares the models in several scenarios.
 \end{enumerate}
 
-Actual results of the functional tests come from the run of 21 December 2026
-(\code{reports/test_results_m3_20261221.txt}, command
-\code{python -m unittest tests.test_acquisition tests.test_alert_features tests.test_analytics -v}):
-\textbf{all 16 new tests passed} (A1--A13, U1--U3). The same run is also a regression check: all 10 Milestone~2
-tests and the 6 alert-feature tests still pass (32/32), so the Milestone~3 changes did not break earlier modules. Quality results come from the Gold build on the data VM (\code{reports/gold_summary.md},
-\code{reports/nowcast_nc.md}).
+Actual results of the functional tests come from the run of 23 December 2026 on commit \code{bf718af}
+(\code{reports/test_results_m3_20261223.txt}, command \code{python -m unittest discover -s tests -v}):
+\textbf{all 48 tests passed}. They are the new Milestone~3 tests (A1--A14 and U1--U5 in \code{test_analytics.py},
+\code{test_model2_pooling.py}, \code{test_bronze_to_silver.py} and \code{test_collect_drivenc.py}) and, as a regression
+check, the 10 Milestone~2 tests and the 6 alert-feature tests, so the Milestone~3 changes did not break earlier modules.
+Quality results come from the Silver and Gold builds on the data VM (\code{reports/bronze_to_silver.md},
+\code{reports/gold_summary.md}, \code{reports/nowcast_nc.md}).
 
 \section{Functional Tests: Analytical Module}
 
@@ -247,6 +248,9 @@ tests and the 6 alert-feature tests still pass (32/32), so the Milestone~3 chang
 \item The comparison Q5 stopped a wrong Silver table: Spark returned other ballot counts than pandas in 2 of 70,970 rows. Spark had
   read the absentee files line by line, which cuts a record in two when a quoted text field contains a line break. A test with such
   records reproduced the symptom; the files are now read with \code{multiLine}, all tables are identical, and the case is part of U4.
+\item With the newest \code{pymongo} (4.11 and later) two U5 tests failed in the test library \code{mongomock}, which does
+  not accept a new argument of bulk updates; the application code itself was correct. Fixed: \code{requirements-test.txt}
+  now installs \code{mongomock} with \code{pymongo<4.11}, and all 48 tests pass.
 \end{enumerate}
 
 \section{Evaluation of the Models in Different Scenarios}

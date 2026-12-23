@@ -1,0 +1,295 @@
+Milestone 3 test run - ElectoralDrift US
+Date: 2026-12-23 (Europe/Warsaw)
+Commit: bf718af (branch milestone3-cloudification)
+Command: python -m unittest discover -s tests -v
+Environment: Python 3.13.18, pyspark 3.5.3, delta-spark 3.2.1, pymongo 4.10.1, mongomock 4.3.0, fastapi, httpx, catboost
+Result: 48 tests, all passed
+================================================================
+test_accident_feature_relative_to_baseline (test_acquisition.AcquisitionTests.test_accident_feature_relative_to_baseline) ... ok
+test_ballots_across_chunks (test_acquisition.AcquisitionTests.test_ballots_across_chunks) ... 2026-12-23 22:49:22,364 | nc_absentee | INFO | Columns (5): ['county_desc', 'voter_party_code', 'ballot_rtn_dt', 'ballot_rtn_status', 'ballot_req_type']
+2026-12-23 22:49:22,366 | nc_absentee | INFO | Read 1 rows
+2026-12-23 22:49:22,367 | nc_absentee | INFO | Read 2 rows
+2026-12-23 22:49:22,368 | nc_absentee | INFO | Read 3 rows
+2026-12-23 22:49:22,373 | nc_absentee | INFO | Read 4 rows
+2026-12-23 22:49:22,379 | nc_absentee | WARNING | Excluded [after_election_day]: 1 aggregate rows (1 ballots), e.g. ['11/06/2024']
+2026-12-23 22:49:22,379 | nc_absentee | INFO | Excluded rows -> <tmp>/nc_rejected_dates_20241105.csv
+2026-12-23 22:49:22,380 | nc_absentee | INFO | NC: 4 ballots in file, aggregate 1 rows (2 accepted ballots in window) -> <tmp>/nc_early_votes_daily_20241105.csv
+ok
+test_drivenc_daily_counts_each_accident_once (test_acquisition.AcquisitionTests.test_drivenc_daily_counts_each_accident_once) ... 2026-12-23 22:49:22,382 | drivenc_events | INFO | Event types seen: {'Crash / ': 2, 'Roadwork / ': 1}
+2026-12-23 22:49:22,391 | drivenc_events | INFO | Live accidents: 1 unique (0 without county) in 1 snapshot files -> <tmp>/nc_accidents_daily_live.csv
+ok
+test_drivenc_record_and_missing_key (test_acquisition.AcquisitionTests.test_drivenc_record_and_missing_key) ... 2026-12-23 22:49:22,394 | drivenc_events | ERROR | A developer key is required. Request one on https://www.drivenc.gov and set it, in PowerShell: $env:DRIVENC_API_KEY="<key>"   (cmd: set DRIVENC_API_KEY=<key>)
+ok
+test_helene_daily_closure_counts (test_acquisition.AcquisitionTests.test_helene_daily_closure_counts) ... ok
+test_missing_schema_fails_runner (test_acquisition.AcquisitionTests.test_missing_schema_fails_runner) ... 2026-12-23 22:49:22,405 | nc_absentee | INFO | Columns (2): ['county_desc', 'voter_party_code']
+ok
+test_repeat_download (test_acquisition.AcquisitionTests.test_repeat_download) ... 2026-12-23 22:49:22,407 | fixture | INFO | Downloaded archive.csv (0.0 MB)
+2026-12-23 22:49:22,407 | fixture | INFO | Already downloaded, skipping: archive.csv
+ok
+test_retry_429_then_success (test_acquisition.AcquisitionTests.test_retry_429_then_success) ... 2026-12-23 22:49:22,408 | fixture | WARNING | HTTP 429, retrying (1/3)
+2026-12-23 22:49:22,408 | fixture | INFO | Downloaded archive.csv (0.0 MB)
+ok
+test_us_accidents_zip_filters_nc (test_acquisition.AcquisitionTests.test_us_accidents_zip_filters_nc) ... 2026-12-23 22:49:22,409 | us_accidents | INFO | Read 3 rows, 2 in North Carolina
+ok
+test_weather_missing_location (test_acquisition.AcquisitionTests.test_weather_missing_location) ... ok
+test_history_features (test_alert_features.AlertFeatureTests.test_history_features) ... ok
+test_iem_csv_column_names (test_alert_features.AlertFeatureTests.test_iem_csv_column_names)
+accept=csv uses long lowercase names (utc_issue, phenomena, eventid, ugc ...). ... ok
+test_live_alert_dropped_early_is_cut (test_alert_features.AlertFeatureTests.test_live_alert_dropped_early_is_cut) ... ok
+test_live_equals_history (test_alert_features.AlertFeatureTests.test_live_equals_history) ... ok
+test_ugc_mapping (test_alert_features.AlertFeatureTests.test_ugc_mapping) ... ok
+test_vtec_parse (test_alert_features.AlertFeatureTests.test_vtec_parse) ... ok
+test_a13_nowcast_endpoint (test_analytics.ApiTests.test_a13_nowcast_endpoint)
+A13: valid scenarios return every county; invalid input -> 422; other states -> 404; ... ok
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=41115 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=41115 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+26/12/23 22:49:23 WARN Utils: Your hostname, vm resolves to a loopback address: 127.0.0.1; using 192.0.2.2 instead (on interface eth0)
+26/12/23 22:49:23 WARN Utils: Set SPARK_LOCAL_IP if you need to bind to another address
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+26/12/23 22:49:23 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+test_u2_medsl_rules (test_analytics.GoldSparkTests.test_u2_medsl_rules)
+U2: TOTAL rows are preferred, otherwise modes are summed; FIPS fixes; Alaska excluded. ... [Stage 0:>                                                          (0 + 1) / 1]                                                                                /usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=23, family=2, type=1, proto=6, laddr=('127.0.0.1', 58054), raddr=('127.0.0.1', 40193)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_u3_acs_release_without_look_ahead (test_analytics.GoldSparkTests.test_u3_acs_release_without_look_ahead)
+U3: each election gets the ACS release published before it; a county missing in that release ... /usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=23, family=2, type=1, proto=6, laddr=('127.0.0.1', 59136), raddr=('127.0.0.1', 40431)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_a1_relative_swing_definition (test_analytics.Model1Tests.test_a1_relative_swing_definition)
+A1: relative swing = swing - vote-weighted national swing; its weighted mean is 0 in every year. ... ok
+test_a2_center_and_weighted_error (test_analytics.Model1Tests.test_a2_center_and_weighted_error)
+A2: centring removes the vote-weighted mean; the weighted MAE uses the vote weights. ... ok
+test_a3_state_and_electoral_vote_evaluation (test_analytics.Model1Tests.test_a3_state_and_electoral_vote_evaluation)
+A3: a perfect prediction calls every county and state; flipping a swing state loses its votes. ... ok
+test_a4_poisson_deviance (test_analytics.Model2Tests.test_a4_poisson_deviance)
+A4: deviance is 0 for a perfect prediction, positive otherwise, and defined for zero counts. ... ok
+test_a5_calibrated_metrics (test_analytics.Model2Tests.test_a5_calibrated_metrics)
+A5: calibration rescales predictions to the actual statewide total; the raw total error is reported. ... ok
+test_a6_no_target_leakage_in_scale (test_analytics.Model2Tests.test_a6_no_target_leakage_in_scale)
+A6: the county x party scale is computed from the training elections only. ... ok
+test_a7_glm_recovers_planted_rain_effect (test_analytics.Model2Tests.test_a7_glm_recovers_planted_rain_effect)
+A7: the effect model recovers a known rain effect (log -0.10 per 10 mm): right sign, significant, ... planted coef -0.100, estimated -0.0921 (IRR 95% CI 0.908-0.916)
+ok
+test_a10_rain_acts_through_election_day_voters (test_analytics.NowcastTests.test_a10_rain_acts_through_election_day_voters)
+A10: rain scales election-day ballots by exp(coef * mm / 10) and, where election-day voters lean ... ok
+test_a11_ecological_regression (test_analytics.NowcastTests.test_a11_ecological_regression)
+A11: the party -> candidate regression recovers known support and respects its bounds. ... ok
+test_a12_batch_equals_serving (test_analytics.NowcastTests.test_a12_batch_equals_serving)
+A12: the web-app version (nowcast_service) gives the same county margins as the batch version. ... ok
+test_a8_base_weather_reproduces_model1 (test_analytics.NowcastTests.test_a8_base_weather_reproduces_model1)
+A8: at the base election day's weather every county margin equals the Model 1 margin. ... ok
+test_a9_national_swing_moves_every_county (test_analytics.NowcastTests.test_a9_national_swing_moves_every_county)
+A9: a national swing of +2 pp (towards the Republicans) moves every county margin by +2 pp. ... ok
+test_u1_election_day_counts (test_analytics.VoterHistoryTests.test_u1_election_day_counts)
+U1: only election-day methods are counted, other parties become OTHER and only counts are written. ... 2026-12-23 22:49:30,794 | nc_voter_history | INFO | Voting methods per election:
+election                2024
+voting_method               
+EARLY VOTING IN-PERSON     1
+ELECTION DAY CURBSIDE      1
+ELECTION DAY IN-PERSON     2
+PROVISIONAL                1
+2026-12-23 22:49:30,797 | nc_voter_history | INFO | Election-day voters per election: {2024: 3} -> <tmp>/nc_election_day_votes.csv
+ok
+test_difference_is_detected (test_bronze_to_silver.BronzeToSilver.test_difference_is_detected) ... 2026-12-23 22:49:30,968 | nc_voter_history | INFO | Already downloaded, skipping: ncvhis_Statewide.zip
+2026-12-23 22:49:30,992 | nc_voter_history | INFO | Voting methods per election:
+election                2016  2020  2022  2024
+voting_method                                 
+                         175   137   145   294
+ABSENTEE BY MAIL         157   145   124   282
+ELECTION DAY CURBSIDE    140   143   177   328
+ELECTION DAY IN-PERSON   298   330   315   628
+PROVISIONAL              168   149   149   340
+2026-12-23 22:49:30,994 | nc_voter_history | INFO | Election-day voters per election: {2016: 438, 2020: 473, 2022: 492, 2024: 956} -> <tmp>/silver/nc_election_day_votes.csv
+2026-12-23 22:49:30,995 | nc_voter_history | INFO | Already downloaded, skipping: ncvhis_Statewide.zip
+  unpacking ncvhis_Statewide.zip (0.00 GB)
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=23, family=2, type=1, proto=6, laddr=('127.0.0.1', 38490), raddr=('127.0.0.1', 42603)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=22, family=2, type=1, proto=6, laddr=('127.0.0.1', 58096), raddr=('127.0.0.1', 38073)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=22, family=2, type=1, proto=6, laddr=('127.0.0.1', 60536), raddr=('127.0.0.1', 44443)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=22, family=2, type=1, proto=6, laddr=('127.0.0.1', 55582), raddr=('127.0.0.1', 42123)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+  nc_election_day_votes: first differing rows (_s = Spark, _p = pandas)
++--------+-----------+-----+----------+----------+
+|election|county_desc|party|n_voters_s|n_voters_p|
++--------+-----------+-----+----------+----------+
+|2016    |ALAMANCE   |DEM  |16.0      |15.0      |
+|2016    |ALAMANCE   |OTHER|50.0      |49.0      |
+|2016    |ALAMANCE   |REP  |26.0      |25.0      |
+|2016    |ALAMANCE   |UNA  |23.0      |22.0      |
+|2016    |NEW HANOVER|DEM  |16.0      |15.0      |
+|2016    |NEW HANOVER|OTHER|71.0      |70.0      |
+|2016    |NEW HANOVER|REP  |14.0      |13.0      |
+|2016    |NEW HANOVER|UNA  |13.0      |12.0      |
+|2016    |WAKE       |DEM  |40.0      |39.0      |
+|2016    |WAKE       |OTHER|96.0      |95.0      |
+|2016    |WAKE       |REP  |36.0      |35.0      |
+|2016    |WAKE       |UNA  |49.0      |48.0      |
+|2020    |ALAMANCE   |DEM  |22.0      |21.0      |
+|2020    |ALAMANCE   |OTHER|76.0      |75.0      |
+|2020    |ALAMANCE   |REP  |18.0      |17.0      |
+|2020    |ALAMANCE   |UNA  |19.0      |18.0      |
+|2020    |NEW HANOVER|DEM  |20.0      |19.0      |
+|2020    |NEW HANOVER|OTHER|59.0      |58.0      |
+|2020    |NEW HANOVER|REP  |26.0      |25.0      |
+|2020    |NEW HANOVER|UNA  |23.0      |22.0      |
++--------+-----------+-----+----------+----------+
+only showing top 20 rows
+
+ok
+test_nc_absentee (test_bronze_to_silver.BronzeToSilver.test_nc_absentee) ... 2026-12-23 22:49:35,085 | nc_absentee | INFO | Already downloaded, skipping: absentee_20161108.zip
+2026-12-23 22:49:35,087 | nc_absentee | INFO | Columns (6): ['county_desc', 'voter_last_name', 'ballot_rtn_status', 'voter_party_code', 'ballot_rtn_dt', 'ballot_req_type']
+2026-12-23 22:49:35,095 | nc_absentee | INFO | Read 4000 rows
+2026-12-23 22:49:35,102 | nc_absentee | WARNING | Excluded [after_election_day]: 36 aggregate rows (104 ballots), e.g. ['11/12/2016']
+2026-12-23 22:49:35,102 | nc_absentee | WARNING | Excluded [invalid_date]: 106 aggregate rows (330 ballots), e.g. ['01/05/2016', '10/20/2204', '13/45/2020']
+2026-12-23 22:49:35,102 | nc_absentee | INFO | Excluded rows -> <tmp>/reports/nc_rejected_dates_20161108.csv
+2026-12-23 22:49:35,103 | nc_absentee | INFO | NC: 4000 ballots in file, aggregate 135 rows (424 accepted ballots in window) -> <tmp>/silver/nc_early_votes_daily_20161108.csv
+2026-12-23 22:49:35,103 | nc_absentee | INFO | Already downloaded, skipping: absentee_20201103.zip
+2026-12-23 22:49:35,105 | nc_absentee | INFO | Columns (6): ['county_desc', 'voter_last_name', 'ballot_rtn_status', 'voter_party_code', 'ballot_rtn_dt', 'ballot_req_type']
+2026-12-23 22:49:35,110 | nc_absentee | INFO | Read 4000 rows
+2026-12-23 22:49:35,114 | nc_absentee | WARNING | Excluded [after_election_day]: 31 aggregate rows (102 ballots), e.g. ['11/12/2020']
+2026-12-23 22:49:35,114 | nc_absentee | WARNING | Excluded [invalid_date]: 99 aggregate rows (328 ballots), e.g. ['01/05/2020', '10/20/2204', '13/45/2020']
+2026-12-23 22:49:35,114 | nc_absentee | INFO | Excluded rows -> <tmp>/reports/nc_rejected_dates_20201103.csv
+2026-12-23 22:49:35,115 | nc_absentee | INFO | NC: 4000 ballots in file, aggregate 134 rows (416 accepted ballots in window) -> <tmp>/silver/nc_early_votes_daily_20201103.csv
+2026-12-23 22:49:35,115 | nc_absentee | INFO | Already downloaded, skipping: absentee_20221108.zip
+2026-12-23 22:49:35,117 | nc_absentee | INFO | Columns (6): ['county_desc', 'voter_last_name', 'ballot_rtn_status', 'voter_party_code', 'ballot_rtn_dt', 'ballot_req_type']
+2026-12-23 22:49:35,121 | nc_absentee | INFO | Read 4000 rows
+2026-12-23 22:49:35,128 | nc_absentee | WARNING | Excluded [after_election_day]: 35 aggregate rows (104 ballots), e.g. ['11/12/2022']
+2026-12-23 22:49:35,128 | nc_absentee | WARNING | Excluded [invalid_date]: 102 aggregate rows (319 ballots), e.g. ['01/05/2022', '10/20/2204', '13/45/2020']
+2026-12-23 22:49:35,128 | nc_absentee | INFO | Excluded rows -> <tmp>/reports/nc_rejected_dates_20221108.csv
+2026-12-23 22:49:35,129 | nc_absentee | INFO | NC: 4000 ballots in file, aggregate 138 rows (419 accepted ballots in window) -> <tmp>/silver/nc_early_votes_daily_20221108.csv
+2026-12-23 22:49:35,129 | nc_absentee | INFO | Already downloaded, skipping: absentee_20241105.zip
+2026-12-23 22:49:35,131 | nc_absentee | INFO | Columns (6): ['county_desc', 'voter_last_name', 'ballot_rtn_status', 'voter_party_code', 'ballot_rtn_dt', 'ballot_req_type']
+2026-12-23 22:49:35,135 | nc_absentee | INFO | Read 4000 rows
+2026-12-23 22:49:35,139 | nc_absentee | WARNING | Excluded [after_election_day]: 35 aggregate rows (107 ballots), e.g. ['11/12/2024']
+2026-12-23 22:49:35,140 | nc_absentee | WARNING | Excluded [invalid_date]: 104 aggregate rows (320 ballots), e.g. ['01/05/2024', '10/20/2204', '13/45/2020']
+2026-12-23 22:49:35,140 | nc_absentee | INFO | Excluded rows -> <tmp>/reports/nc_rejected_dates_20241105.csv
+2026-12-23 22:49:35,140 | nc_absentee | INFO | NC: 4000 ballots in file, aggregate 139 rows (451 accepted ballots in window) -> <tmp>/silver/nc_early_votes_daily_20241105.csv
+2026-12-23 22:49:35,141 | nc_absentee | INFO | Already downloaded, skipping: absentee_20161108.zip
+  unpacking absentee_20161108.zip (0.00 GB)
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=23, family=2, type=1, proto=6, laddr=('127.0.0.1', 33588), raddr=('127.0.0.1', 33895)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=22, family=2, type=1, proto=6, laddr=('127.0.0.1', 34518), raddr=('127.0.0.1', 36509)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+2026-12-23 22:49:36,143 | nc_absentee | INFO | Already downloaded, skipping: absentee_20201103.zip
+  unpacking absentee_20201103.zip (0.00 GB)
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=23, family=2, type=1, proto=6, laddr=('127.0.0.1', 36708), raddr=('127.0.0.1', 35869)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=22, family=2, type=1, proto=6, laddr=('127.0.0.1', 40336), raddr=('127.0.0.1', 36061)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+2026-12-23 22:49:36,681 | nc_absentee | INFO | Already downloaded, skipping: absentee_20221108.zip
+  unpacking absentee_20221108.zip (0.00 GB)
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=23, family=2, type=1, proto=6, laddr=('127.0.0.1', 49918), raddr=('127.0.0.1', 40641)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=22, family=2, type=1, proto=6, laddr=('127.0.0.1', 58850), raddr=('127.0.0.1', 45169)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+2026-12-23 22:49:37,282 | nc_absentee | INFO | Already downloaded, skipping: absentee_20241105.zip
+  unpacking absentee_20241105.zip (0.00 GB)
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=23, family=2, type=1, proto=6, laddr=('127.0.0.1', 57450), raddr=('127.0.0.1', 39145)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=22, family=2, type=1, proto=6, laddr=('127.0.0.1', 57828), raddr=('127.0.0.1', 41499)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=22, family=2, type=1, proto=6, laddr=('127.0.0.1', 38022), raddr=('127.0.0.1', 45231)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=22, family=2, type=1, proto=6, laddr=('127.0.0.1', 37356), raddr=('127.0.0.1', 36445)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_nc_voter_history (test_bronze_to_silver.BronzeToSilver.test_nc_voter_history) ... 2026-12-23 22:49:40,927 | nc_voter_history | INFO | Already downloaded, skipping: ncvhis_Statewide.zip
+2026-12-23 22:49:40,951 | nc_voter_history | INFO | Voting methods per election:
+election                2016  2020  2022  2024
+voting_method                                 
+                         175   137   145   294
+ABSENTEE BY MAIL         157   145   124   282
+ELECTION DAY CURBSIDE    140   143   177   328
+ELECTION DAY IN-PERSON   298   330   315   628
+PROVISIONAL              168   149   149   340
+2026-12-23 22:49:40,953 | nc_voter_history | INFO | Election-day voters per election: {2016: 438, 2020: 473, 2022: 492, 2024: 956} -> <tmp>/silver/nc_election_day_votes.csv
+2026-12-23 22:49:40,953 | nc_voter_history | INFO | Already downloaded, skipping: ncvhis_Statewide.zip
+  unpacking ncvhis_Statewide.zip (0.00 GB)
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=23, family=2, type=1, proto=6, laddr=('127.0.0.1', 33832), raddr=('127.0.0.1', 43181)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=22, family=2, type=1, proto=6, laddr=('127.0.0.1', 44004), raddr=('127.0.0.1', 40427)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=22, family=2, type=1, proto=6, laddr=('127.0.0.1', 37220), raddr=('127.0.0.1', 40529)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=22, family=2, type=1, proto=6, laddr=('127.0.0.1', 47990), raddr=('127.0.0.1', 44917)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=22, family=2, type=1, proto=6, laddr=('127.0.0.1', 57750), raddr=('127.0.0.1', 45203)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+26/12/23 22:49:43 WARN GarbageCollectionMetrics: To enable non-built-in garbage collector(s) List(G1 Concurrent GC), users should configure it(them) to spark.eventLog.gcMetrics.youngGenerationGarbageCollectors or spark.eventLog.gcMetrics.oldGenerationGarbageCollectors
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=22, family=2, type=1, proto=6, laddr=('127.0.0.1', 56258), raddr=('127.0.0.1', 46749)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_us_accidents (test_bronze_to_silver.BronzeToSilver.test_us_accidents) ... 2026-12-23 22:49:44,134 | us_accidents | INFO | Read 12000 rows, 7151 in North Carolina
+2026-12-23 22:49:44,174 | us_accidents | INFO | NC accidents 2016-01-01..2022-12-28: 2457 (unmatched county 2072, bad date 3671); election windows: 423 rows -> <tmp>/silver/nc_accidents_election_windows.csv
+  unpacking archive.zip (0.00 GB)
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=23, family=2, type=1, proto=6, laddr=('127.0.0.1', 35974), raddr=('127.0.0.1', 41171)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=22, family=2, type=1, proto=6, laddr=('127.0.0.1', 45798), raddr=('127.0.0.1', 43365)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=22, family=2, type=1, proto=6, laddr=('127.0.0.1', 35766), raddr=('127.0.0.1', 40335)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=22, family=2, type=1, proto=6, laddr=('127.0.0.1', 52088), raddr=('127.0.0.1', 43061)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=22, family=2, type=1, proto=6, laddr=('127.0.0.1', 60802), raddr=('127.0.0.1', 33583)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/lib/python3.13/socket.py:794: ResourceWarning: unclosed <socket.socket fd=22, family=2, type=1, proto=6, laddr=('127.0.0.1', 57730), raddr=('127.0.0.1', 45283)>
+  self._sock = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_a_new_day_starts_a_complete_file (test_collect_drivenc.CollectDriveNC.test_a_new_day_starts_a_complete_file) ... ok
+test_aggregate_reads_the_files_and_counts_each_accident_once (test_collect_drivenc.CollectDriveNC.test_aggregate_reads_the_files_and_counts_each_accident_once) ... 2026-12-23 22:49:48,499 | drivenc_events | INFO | Event types seen: {'accidentsAndIncidents / Crash': 4}
+2026-12-23 22:49:48,509 | drivenc_events | INFO | Live accidents: 2 unique (0 without county) in 2 snapshot files -> <tmp>/nc_accidents_daily_live.csv
+ok
+test_failed_poll_is_recorded_as_a_gap (test_collect_drivenc.CollectDriveNC.test_failed_poll_is_recorded_as_a_gap) ... 2026-12-23 22:49:48,510 | drivenc_collector | WARNING | Poll failed: ConnectionError: down
+2026-12-23 22:49:48,510 | drivenc_collector | WARNING | Poll failed: ValueError: the API did not return a list of events
+ok
+test_only_new_and_changed_events_are_written (test_collect_drivenc.CollectDriveNC.test_only_new_and_changed_events_are_written) ... ok
+test_upload_only_changed_files_and_retry (test_collect_drivenc.CollectDriveNC.test_upload_only_changed_files_and_retry) ... 2026-12-23 22:49:48,512 | drivenc_collector | WARNING | Upload of events_20261225.jsonl failed: OSError
+2026-12-23 22:49:48,512 | drivenc_collector | WARNING | Upload of polls_20261225.csv failed: OSError
+ok
+test_events_found_after_a_pause_are_not_new (test_collect_drivenc.LiveView.test_events_found_after_a_pause_are_not_new) ... <site-packages>/mongomock/helpers.py:73: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  return datetime.utcnow()
+ok
+test_kinds_and_missing_coordinates (test_collect_drivenc.LiveView.test_kinds_and_missing_coordinates) ... ok
+test_new_events_disappear_after_five_minutes (test_collect_drivenc.LiveView.test_new_events_disappear_after_five_minutes) ... ok
+test_effect_table (test_model2_pooling.Pooling.test_effect_table) ... ok
+test_known_answer (test_model2_pooling.Pooling.test_known_answer) ... ok
+test_limits_of_tau (test_model2_pooling.Pooling.test_limits_of_tau) ... ok
+test_pooled_lies_between_and_moves_with_tau (test_model2_pooling.Pooling.test_pooled_lies_between_and_moves_with_tau) ... ok
+
+----------------------------------------------------------------------
+Ran 48 tests in 26.168s
+
+OK

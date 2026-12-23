@@ -39,7 +39,7 @@ try:
     from fastapi.testclient import TestClient  # noqa: E402
     import main as api  # noqa: E402
     HAVE_API = True
-except ImportError:          # psycopg / fastapi not installed
+except ImportError:          # pymongo / fastapi not installed
     HAVE_API = False
 
 try:
@@ -253,7 +253,7 @@ class NowcastTests(unittest.TestCase):
         extreme = nc.fit_support(c.assign(dem=c.two_party_base, rep=0.0), w)
         self.assertTrue(((extreme >= nc.SUPPORT_BOUNDS[0] - 1e-9) & (extreme <= nc.SUPPORT_BOUNDS[1] + 1e-9)).all())
 
-    @unittest.skipUnless(HAVE_API, "fastapi/psycopg not installed")
+    @unittest.skipUnless(HAVE_API, "fastapi/pymongo not installed")
     def test_a12_batch_equals_serving(self):
         """A12: the web-app version (nowcast_service) gives the same county margins as the batch version."""
         scenario = dict(swing_pp=1.5, rain_mm=10.0, gust_kmh=-5.0, temp_c=3.0, alerts=("flood_alert",),
@@ -266,7 +266,7 @@ class NowcastTests(unittest.TestCase):
         self.assertAlmostEqual(web["summary"]["margin_pp"], summary["margin_pp"], delta=0.01)
 
 
-@unittest.skipUnless(HAVE_API, "fastapi/psycopg not installed")
+@unittest.skipUnless(HAVE_API, "fastapi/pymongo not installed")
 class ApiTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(api.app)
