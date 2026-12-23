@@ -86,8 +86,33 @@ Early days: same-day comparison across counties (election x day fixed effects). 
 | election_day | weather + alerts, election day, without Helene counties 2024 | +10 °C max temp. | -16.36% | [-41.58%, +19.74%] | 0.329 | 1,051 |
 | election_day | weather + alerts, election day, without Helene counties 2024 | any NWS advisory | +10.74% | [+1.31%, +21.05%] | 0.025 | 1,051 |
 
-- Nowcast effects (`data/gold/model2_nowcast_effects.csv`): the early-day model 'weather + alerts (2016-2024)' (weather and alerts), plus the accident effect from 'weather + accidents (2016-2022)' for the what-if slider only (no live accident data), applied to the election-day share of votes. Assumption: election-day voters react to weather like in-person early voters; the direct election-day estimates rest on three election days only and are unstable (compare the rows with and without the Helene counties).
-- All three nowcast effects are used as estimated, including the positive effect of wind gusts. A causal reading (wind bringing voters out) is implausible: the gust coefficient most likely picks up something that comes with windy days in late October (e.g. fronts passing on otherwise dry, mild days, or regional differences that the election x day effects do not fully remove). Dropping it only because of its sign would be selecting effects after seeing them, so it stays in, and the application shows every effect with its 95% interval. The same holds for the alert indicators: most are not significant and are used as estimated, with their intervals. The effects are small: a typical forecast changes election-day votes in a county by a few percent at most.
+### Effects used by the nowcast (partial pooling)
+
+Saved in `data/gold/model2_nowcast_effects.csv` and applied to the election-day share of votes. The early days ('weather + alerts (2016-2024)') and the election days ('weather + alerts, election day (2020-2024)') are averaged with weights 1/variance, where the early days count less because the effect on election day may differ (SD of the difference tau = 0.05 on the log scale, an assumption). Alerts too rare on election day, and accidents (what-if slider only, from 'weather + accidents (2016-2022)'), keep the early-day effect with a wider interval.
+
+| Change | Early days | Election days | Pooled (used) | Weight of election days |
+|---|---:|---:|---:|---:|
+| +10 mm rain | -2.3% [-6.0%, +1.6%] | -20.8% [-35.8%, -2.3%] | -6.3% [-14.8%, +2.9%] | 20% |
+| +10 km/h gusts | +1.7% [+0.5%, +2.9%] | +0.9% [-2.5%, +4.4%] | +1.0% [-2.2%, +4.3%] | 89% |
+| +10 °C max temp. | +4.0% [+1.9%, +6.2%] | -19.7% [-34.2%, -2.0%] | -1.3% [-9.7%, +7.9%] | 20% |
+| any NWS warning | +2.2% [-3.8%, +8.6%] | too rare | +2.2% [-8.9%, +14.7%] | 0% |
+| any NWS advisory | -0.2% [-3.4%, +3.0%] | +12.1% [+4.3%, +20.4%] | +7.9% [+1.7%, +14.4%] | 67% |
+| flood alert | +0.9% [-4.1%, +6.1%] | too rare | +0.9% [-9.6%, +12.6%] | 0% |
+| wind alert | +9.4% [+0.5%, +19.2%] | too rare | +9.4% [-3.9%, +24.6%] | 0% |
+| +1 accidents_rel | -0.5% [-1.5%, +0.6%] | too rare | -0.5% [-9.8%, +9.9%] | 0% |
+
+How much the assumption matters (pooled effect of +10 mm rain):
+
+| tau | all election-day rows | without Helene counties 2024 |
+|---:|---:|---:|
+| 0.0 | -3.0% [-6.6%, +0.8%] | -2.5% [-6.2%, +1.4%] |
+| 0.02 | -3.6% [-8.6%, +1.7%] | -2.7% [-7.9%, +2.8%] |
+| 0.05 (used) | -6.3% [-14.8%, +2.9%] | -3.6% [-13.1%, +7.0%] |
+| 0.1 | -11.6% [-23.5%, +2.2%] | -6.7% [-23.0%, +13.1%] |
+| inf | -20.8% [-35.8%, -2.3%] | -48.3% [-74.7%, +5.9%] |
+
+- Limits: three election days are three weather situations, however many counties there are, so the standard errors of the election-day model are probably too small and its weight too large. Only more election days can fix this.
+- Effects are used as estimated, whatever their sign: dropping some because of the sign would be selecting effects after seeing them. A causal reading of the positive wind-gust and advisory effects (bad weather bringing voters out) is implausible; they most likely pick up something else that differs between the same days or elections. The application shows every effect with its 95% interval.
 
 ![fig_m2_effects.png](figures/model2/fig_m2_effects.png)
 
