@@ -13,7 +13,9 @@ Two parts:
                       weather, weather + alerts, weather + accidents, and weather per party
        election day   offset log mean daily in-person early ballots of county x party x election,
                       election and county x party fixed effects (2020, 2022, 2024: NC voter history)
-     Standard errors are clustered by county. The incidence-rate ratios drive the nowcast and sliders.
+       pooled         partial pooling of both for the nowcast: the election-day effect may differ from the
+                      early-day effect, but only as far as TAU and the election-day data allow
+     Standard errors are clustered by county. The pooled incidence-rate ratios drive the nowcast and sliders.
 
 Outputs
   reports/model2_metrics.md, reports/model2_metrics.json, reports/figures/model2/*.png,
@@ -25,6 +27,7 @@ Run from the repository root:  python src/analytics/model2_nc_votes.py
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import lightgbm as lgb
@@ -61,6 +64,13 @@ GAIN_COL = {"A_calendar": "gain_vs_calendar_pct", "B_weather": "gain_vs_weather_
 PARTIES = ["DEM", "REP", "UNA", "OTHER"]
 NOWCAST_MODEL = "weather + alerts (2016-2024)"
 ACCIDENT_MODEL = "weather + accidents (2016-2022)"   # accident slider only (no live accident data)
+ELECTION_DAY_MODEL = "weather + alerts, election day (2020-2024)"
+ELECTION_DAY_NO_HELENE = "weather + alerts, election day, without Helene counties 2024"
+# Prior SD of the difference (log scale) between the effect on election day and on early days, per unit
+# (10 mm, 10 km/h, 10 degC, alert on). 0.05 = differences of up to about +-10% per unit are plausible. This is an
+# assumption fixed in advance, not estimated: 3 election days cannot tell. TAUS shows how much it matters.
+TAU = 0.05
+TAUS = [0.0, 0.02, 0.05, 0.10, math.inf]
 PARTY_CODE = {"DEM": 0, "REP": 1, "UNA": 2, "OTHER": 3}
 PARAMS = dict(objective="poisson", learning_rate=0.05, num_leaves=31, min_data_in_leaf=50,
               feature_fraction=0.9, bagging_fraction=0.8, bagging_freq=1, lambda_l2=1.0,
@@ -262,6 +272,42 @@ def election_day_effects(df: pd.DataFrame, ed: pd.DataFrame) -> list[dict]:
     return out
 
 
+def pool(b_early: float, se_early: float, b_day: float | None, se_day: float | None,
+         tau: float = TAU) -> tuple[float, float]:
+    """Partial pooling of one effect: estimate and standard error of the ELECTION-DAY effect.
+
+    Model: effect on election day = effect on early days + difference, difference ~ N(0, tau^2). The early days
+    then say N(b_early, se_early^2 + tau^2) about election day, the election days say N(b_day, se_day^2), and the
+    two are averaged with weights 1/variance. tau = 0: same effect; tau = inf: election days only.
+    Without a direct estimate (alert too rare on election day) the early effect is kept with a wider error."""
+    var_early = se_early ** 2 + tau ** 2
+    if b_day is None:
+        return b_early, math.sqrt(var_early)
+    if math.isinf(tau):
+        return b_day, se_day
+    w_early, w_day = 1 / var_early, 1 / se_day ** 2
+    return (w_early * b_early + w_day * b_day) / (w_early + w_day), math.sqrt(1 / (w_early + w_day))
+
+
+def pooled_effects(eff: pd.DataFrame, tau: float = TAU, day_model: str = ELECTION_DAY_MODEL) -> pd.DataFrame:
+    """Nowcast effects (one row per feature): early-day effects of NOWCAST_MODEL and the accident slider effect of
+    ACCIDENT_MODEL, each pooled with the direct election-day estimate where there is one."""
+    early = eff[(eff.scope == "early") & ((eff.model == NOWCAST_MODEL)
+                                          | ((eff.model == ACCIDENT_MODEL) & (eff.feature == "accidents_rel_c")))]
+    day = eff[(eff.scope == "election_day") & (eff.model == day_model)].set_index("feature")
+    out = []
+    for r in early.itertuples():
+        d = day.loc[r.feature] if r.feature in day.index else None
+        b, se = pool(r.coef, r.se, None if d is None else d.coef, None if d is None else d.se, tau)
+        direct = d is not None and tau > 0
+        w_day = 0.0 if d is None else 1.0 if math.isinf(tau) else (1 / d.se ** 2) / (1 / d.se ** 2 + 1 / (r.se ** 2 + tau ** 2))
+        out.append({"scope": "pooled", "model": "early days + election day, pooled" if d is not None else "early days, wider interval",
+                    "feature": r.feature, "coef": b, "se": se, "irr": math.exp(b), "irr_low": math.exp(b - 1.96 * se),
+                    "irr_high": math.exp(b + 1.96 * se), "p_value": math.erfc(abs(b / se) / math.sqrt(2)),
+                    "n_rows": int(r.n_rows + (d.n_rows if direct else 0)), "weight_election_day": w_day, "tau": tau})
+    return pd.DataFrame(out)
+
+
 LABELS = {"precip_10mm": "+10 mm rain", "gust_10kmh": "+10 km/h gusts", "temp_10c": "+10 °C max temp.",
           "accidents_rel_c": "+1 accidents_rel", "warning_any": "any NWS warning",
           "advisory_any": "any NWS advisory", "flood_alert": "flood alert", "wind_alert": "wind alert"}
@@ -366,13 +412,8 @@ def main() -> None:
         say("- No election-day file (data/gold/model2_nc_election_day.csv): election-day effects skipped.")
     eff = pd.DataFrame(rows)
     eff.to_csv(GOLD / "model2_effects.csv", index=False)
-    # effects used by the nowcast for the election-day share of votes: the early-day weather + alerts model,
-    # plus the accident effect for the what-if slider. Assumption: election-day voters react like in-person
-    # early voters. The direct election-day estimate (3 elections, one day each) is too unstable to use.
-    early_eff = eff[eff.scope == "early"]
-    nowcast = pd.concat([early_eff[early_eff.model == NOWCAST_MODEL],
-                         early_eff[(early_eff.model == ACCIDENT_MODEL) & (early_eff.feature == "accidents_rel_c")]]
-                        ).assign(applied_to="election_day")
+    # effects used by the nowcast for the election-day share of votes: early days and election days, partially pooled
+    nowcast = pooled_effects(eff).assign(applied_to="election_day")
     nowcast.to_csv(GOLD / "model2_nowcast_effects.csv", index=False)
     say("Early days: same-day comparison across counties (election x day fixed effects). Election day: "
         "the same county's election day compared across 2020, 2022 and 2024 (county x party fixed effects), "
@@ -385,19 +426,39 @@ def main() -> None:
         say(f"| {r.scope} | {r.model} | {LABELS[r.feature]} | {100 * (r.irr - 1):+.2f}% | "
             f"[{100 * (r.irr_low - 1):+.2f}%, {100 * (r.irr_high - 1):+.2f}%] | {r.p_value:.3f} | {r.n_rows:,} |")
     say()
-    say(f"- Nowcast effects (`data/gold/model2_nowcast_effects.csv`): the early-day model '{NOWCAST_MODEL}' "
-        f"(weather and alerts), plus the accident effect from '{ACCIDENT_MODEL}' for the what-if slider only "
-        "(no live accident data), applied to the election-day share of votes. Assumption: election-day voters react to weather like "
-        "in-person early voters; the direct election-day estimates rest on three election days only and are "
-        "unstable (compare the rows with and without the Helene counties).")
-    say("- All three nowcast effects are used as estimated, including the positive effect of wind gusts. "
-        "A causal reading (wind bringing voters out) is implausible: the gust coefficient most likely picks up "
-        "something that comes with windy days in late October (e.g. fronts passing on otherwise dry, mild days, "
-        "or regional differences that the election x day effects do not fully remove). Dropping it only because "
-        "of its sign would be selecting effects after seeing them, so it stays in, and the application shows "
-        "every effect with its 95% interval. The same holds for the alert indicators: most are not significant and "
-        "are used as estimated, with their intervals. The effects are small: a typical forecast changes election-day "
-        "votes in a county by a few percent at most.")
+    ci = lambda r: f"{100 * (r.irr - 1):+.1f}% [{100 * (r.irr_low - 1):+.1f}%, {100 * (r.irr_high - 1):+.1f}%]"
+    say("### Effects used by the nowcast (partial pooling)")
+    say()
+    say(f"Saved in `data/gold/model2_nowcast_effects.csv` and applied to the election-day share of votes. The early days "
+        f"('{NOWCAST_MODEL}') and the election days ('{ELECTION_DAY_MODEL}') are averaged with weights 1/variance, where "
+        f"the early days count less because the effect on election day may differ (SD of the difference tau = {TAU} on "
+        "the log scale, an assumption). Alerts too rare on election day, and accidents (what-if slider only, from "
+        f"'{ACCIDENT_MODEL}'), keep the early-day effect with a wider interval.")
+    say()
+    say("| Change | Early days | Election days | Pooled (used) | Weight of election days |")
+    say("|---|---:|---:|---:|---:|")
+    src = eff.set_index(["scope", "model", "feature"])
+    for r in nowcast.itertuples():
+        e = src.loc[("early", ACCIDENT_MODEL if r.feature == "accidents_rel_c" else NOWCAST_MODEL, r.feature)]
+        key = ("election_day", ELECTION_DAY_MODEL, r.feature)
+        say(f"| {LABELS[r.feature]} | {ci(e)} | {ci(src.loc[key]) if key in src.index else 'too rare'} | {ci(r)} | "
+            f"{100 * r.weight_election_day:.0f}% |")
+    say()
+    say("How much the assumption matters (pooled effect of +10 mm rain):")
+    say()
+    say("| tau | all election-day rows | without Helene counties 2024 |")
+    say("|---:|---:|---:|")
+    rain = lambda tau, m: next(pooled_effects(eff, tau, m).query("feature == 'precip_10mm'").itertuples())
+    for t in TAUS:
+        say(f"| {t}{' (used)' if t == TAU else ''} | {ci(rain(t, ELECTION_DAY_MODEL))} | {ci(rain(t, ELECTION_DAY_NO_HELENE))} |")
+    say()
+    say("- Limits: three election days are three weather situations, however many counties there are, so the "
+        "standard errors of the election-day model are probably too small and its weight too large. Only more "
+        "election days can fix this.")
+    say("- Effects are used as estimated, whatever their sign: dropping some because of the sign would be selecting "
+        "effects after seeing them. A causal reading of the positive wind-gust and advisory effects (bad weather "
+        "bringing voters out) is implausible; they most likely pick up something else that differs between the "
+        "same days or elections. The application shows every effect with its 95% interval.")
     say()
     main_models = ~eff.model.str.contains("voters")
     plot_effects(eff[main_models], "fig_m2_effects.png",

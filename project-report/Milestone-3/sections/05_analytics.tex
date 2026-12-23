@@ -106,16 +106,53 @@ the same day), the log of the county's usual level per party as offset, and stan
 county. On early-voting days +10~mm of rain changes the number of ballots by $-2.7\%$ (95\% CI $-6.3$ to
 $+1.0$), +10~km/h of gusts by $+1.8\%$ ($+0.6$ to $+3.0$) and +10~°C by $+3.3\%$ ($+1.1$ to $+5.5$); the
 effects are similar for each registration party, with a slightly larger rain effect for registered
-Republicans ($-4.0\%$) than Democrats ($-2.1\%$). Election-day effects (2020--2024, from the voter history)
-rest on three days only and have very wide intervals, so the nowcast applies the early-day effects of the
-model with alerts to election-day voters as well.
+Republicans ($-4.0\%$) than Democrats ($-2.1\%$).
+
+\paragraph{Election day.} The nowcast changes election-day votes, so it should also learn from election days. A
+second Poisson regression compares each county and party on the election days of 2020, 2022 and 2024 (voter
+history, 1,199 rows), relative to its in-person early voting. Alone it is not reliable: three election days are
+only three weather situations, and the rain effect of $-20.8\%$ per 10~mm becomes $-48.3\%$ when the counties hit
+by hurricane Helene are left out. The nowcast therefore uses \textbf{partial pooling} of both sources:
+\[
+\hat\beta = \frac{w_e\,\hat\beta_{\text{early}} + w_d\,\hat\beta_{\text{day}}}{w_e + w_d}, \qquad
+w_e = \frac{1}{se_{\text{early}}^2 + \tau^2}, \quad w_d = \frac{1}{se_{\text{day}}^2}.
+\]
+The effect on election day may differ from the effect on early days, with a standard deviation of the
+difference $\tau = 0.05$ (differences of up to about $\pm10\%$ of ballots per unit). This value is an assumption;
+three days cannot estimate it. Effects without an election-day estimate keep the early-day value with a wider
+interval.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{|L|r|r|r|r|}
+\hline
+\thead \textbf{Change in ballots} & \textbf{Early days} & \textbf{Election days} & \textbf{Pooled (used), 95\% CI} & \textbf{Weight of el.\ days} \\
+\hline
+$+10$~mm of rain & $-2.3\%$ & $-20.8\%$ & $-6.3\%$ ($-14.8$ to $+2.9$) & 20\% \\
+$+10$~km/h of gusts & $+1.7\%$ & $+0.9\%$ & $+1.0\%$ ($-2.2$ to $+4.3$) & 89\% \\
+$+10$~°C & $+4.0\%$ & $-19.7\%$ & $-1.3\%$ ($-9.7$ to $+7.9$) & 20\% \\
+Any NWS advisory & $-0.2\%$ & $+12.1\%$ & $+7.9\%$ ($+1.7$ to $+14.4$) & 67\% \\
+Any NWS warning & $+2.2\%$ & too rare & $+2.2\%$ ($-8.9$ to $+14.7$) & 0\% \\
+Flood alert & $+0.9\%$ & too rare & $+0.9\%$ ($-9.6$ to $+12.6$) & 0\% \\
+Wind alert & $+9.4\%$ & too rare & $+9.4\%$ ($-3.9$ to $+24.6$) & 0\% \\
+\hline
+\end{tabularx}
+\caption{Effects used by the nowcast (models with weather and alerts).}
+\label{tab:pooled}
+\end{table}
+
+The pooled rain effect is almost three times the early-day effect and its interval is wider; it still contains
+zero. It depends on the assumption: $-3.0\%$ for $\tau=0$ and $-11.6\%$ for $\tau=0.10$. The positive effects of
+gusts, alerts and advisories should not be read causally (bad weather does not bring voters out); they are kept,
+because dropping effects by their sign would be a selection after seeing the results.
 
 \subsection{Nowcast and What-If Scenarios}
 
 The nowcast answers ``what if the election in North Carolina were held today?'':
 \begin{enumerate}
 \item \textbf{Early and mail ballots} are fixed as cast in 2024, per county and registration party.
-\item \textbf{Election-day ballots} of 2024 (1,160,637) are scaled by the Model~2 effects of the chosen
+\item \textbf{Election-day ballots} of 2024 (1,160,637) are scaled by the pooled Model~2 effects of the chosen
   weather and alerts; accidents are a what-if slider only.
 \item \textbf{Registration groups become votes} through an ecological regression of county results on the
   registration of the voters: a registered Democrat votes Democratic with probability 0.97, a registered
@@ -134,9 +171,10 @@ move; the ranges come from the confidence intervals of the effects.
 \thead \textbf{Scenario} & \textbf{NC margin} & \textbf{95\% range} & \textbf{Change (pp)} \\
 \hline
 Baseline (national swing 0) & R $+1.92$ & -- & -- \\
-$+25$~mm of rain in every county & R $+1.87$ & R $+1.80$ to R $+1.95$ & $-0.05$ \\
-$+20$~km/h gusts in every county & R $+1.95$ & R $+1.93$ to R $+1.97$ & $+0.03$ \\
-NWS warning in every county & R $+1.94$ & R $+1.89$ to R $+1.99$ & $+0.02$ \\
+$+25$~mm of rain in every county & R $+1.79$ & R $+1.64$ to R $+1.98$ & $-0.13$ \\
+$+50$~mm of rain in every county & R $+1.68$ & R $+1.42$ to R $+2.04$ & $-0.24$ \\
+$+20$~km/h gusts in every county & R $+1.94$ & R $+1.88$ to R $+1.99$ & $+0.02$ \\
+NWS warning in every county & R $+1.94$ & R $+1.85$ to R $+2.04$ & $+0.02$ \\
 National swing 2~pp towards the Republicans & R $+3.92$ & -- & $+2.00$ \\
 National swing 2~pp towards the Democrats & D $+0.08$ & -- & $-2.00$ \\
 \hline
@@ -146,12 +184,15 @@ Documentation.}
 \label{tab:nowcast}
 \end{table}
 
-\paragraph{Conclusion.} Weather, alerts and accidents move the North Carolina margin by at most
-0.05~percentage points, about a hundred times less than a 2-point national swing, which flips the state.
+\paragraph{Conclusion.} Weather, alerts and accidents move the North Carolina margin only a little: 25~mm of rain in
+every county by 0.13 and an extreme 50~mm by 0.24~percentage points, whereas a 2-point national swing flips the
+state. Even the largest, unstable election-day estimate (69\% fewer election-day ballots at 10~mm) would move it by
+only 0.65~points.
 This agrees with the EDA (the party composition of the voters does not change with the weather) and is the
 main analytical result of the project: the weather on election day could decide North Carolina only if the
-race were within a few hundredths of a point.
+race were within a few tenths of a point.
 
 \paragraph{Limitations.} The NC files give the party of registration, not the vote, so step~3 is an
 assumption at county level; the effects are correlational; election-day voting is observed in three
-elections only; in Milestone~3 the nowcast covers North Carolina only.
+elections only, so the pooled effects depend on the assumed $\tau$ and the standard errors of the election-day
+regression are probably too small (more election days are needed); in Milestone~3 the nowcast covers North Carolina only.

@@ -55,11 +55,11 @@ All tests are automated with Python \textbf{unittest} and stored in the reposito
 \code{milestone3-cloudification}).
 
 \begin{enumerate}
-\item \textbf{Functional tests of the analytical module} (\code{tests/test_analytics.py}, A1--A13) run offline on
+\item \textbf{Functional tests of the analytical module} (\code{tests/test_analytics.py}, A1--A13; \code{tests/test_model2_pooling.py}, A14) run offline on
   small synthetic data with a known answer: Model~1, Model~2, the nowcast and the serving API.
 \item \textbf{Functional tests of updated features} (U1--U4): the new NC voter-history module, the Silver and the Gold layer
   on Spark.
-\item \textbf{Quality tests} (Q1--Q4) check the real Gold tables and the nowcast built on the data VM.
+\item \textbf{Quality tests} (Q1--Q5) check the real Silver and Gold tables and the nowcast built on the data VM.
 \item \textbf{Model evaluation} (Section~\ref{sec:eval}) compares the models in several scenarios.
 \end{enumerate}
 
@@ -149,6 +149,13 @@ tests and the 6 alert-feature tests still pass (32/32), so the Milestone~3 chang
 & 1.~HTTP 200 with every county; 2.--3.~HTTP 422; 4.~HTTP 404; 5.~HTTP 503 and \code{/api/health} reports the nowcast as not ok.
 & \pass. \\
 \hline
+\textbf{A14} & \textbf{Model 2: partial pooling} of early-day and election-day effects (\code{tests/test_model2_pooling.py}).
+& 1.~Pool two estimates with equal variances. 2.~Set $\tau=0$ and $\tau=\infty$. 3.~Build the effect table with one alert that has no
+  election-day estimate.
+& 1.~Plain average, variance halved. 2.~Inverse-variance average; election-day estimate only. 3.~Early effect kept, standard error
+  $\sqrt{se^2+\tau^2}$.
+& \pass{} (23 December 2026, 4 test methods). \\
+\hline
 \end{xltabular}
 }
 
@@ -180,12 +187,12 @@ tests and the 6 alert-feature tests still pass (32/32), so the Milestone~3 chang
 & 1.~Synthetic absentee, voter-history and accident files with missing values, quotes, invalid dates and other states.
   2.~Run the pandas modules and \code{bronze_to_silver.py}. 3.~Compare the five tables. 4.~Change one table and compare again.
 & All tables identical (counts exact, ratios $\pm10^{-6}$); the changed table is reported as different; no unpacked file is left.
-& \pass{} (run of 23 December 2026, 4 test methods). \\
+& \pass{} (23 December 2026, 4 test methods). Real data: see Q5. \\
 \hline
 \end{xltabular}
 }
 
-\section{Quality Tests: Gold Tables and Nowcast (real data)}
+\section{Quality Tests: Silver, Gold and Nowcast (real data)}
 
 {\scriptsize
 \begin{xltabular}{\textwidth}{|P{0.7cm}|P{3.1cm}|L|P{3.9cm}|P{4.1cm}|}
@@ -214,6 +221,12 @@ tests and the 6 alert-feature tests still pass (32/32), so the Milestone~3 chang
 & Largest county difference to Model~1 below 0.01~pp.
 & \pass. Log: \logl{largest difference 0.000 pp}; NC margin $+1.92$~pp (R). \\
 \hline
+\textbf{Q5} & \textbf{Silver on Spark = pandas, real data.}
+& Run \code{bronze_to_silver.py} on the data VM: it compares every table row by row with the pandas result and writes it only if equal.
+& Five identical tables from 15.3M absentee, 35.0M voter-history and 7.7M accident rows.
+& First run \textbf{failed} for one table: 2 rows of \code{nc_early_votes_daily} had other counts; the table was not written (finding~3).
+  After the fix \pass: 70,970 / 7,157 / 1,198 / 247,500 / 14,100 rows, all identical (\code{reports/bronze_to_silver.md}). \\
+\hline
 \end{xltabular}
 }
 
@@ -223,7 +236,10 @@ tests and the 6 alert-feature tests still pass (32/32), so the Milestone~3 chang
   installation cannot run Model~1. Fixed: \code{catboost} (and \code{scipy}, used by the nowcast) added to \code{requirements.txt}; test-only packages listed in \code{requirements-test.txt}.
 \item The early-day Poisson GLM uses the county $\times$ party mean of the target as offset; the mean includes the rainy
   days, so weather effects are slightly attenuated towards zero (A7: $-0.092$ instead of $-0.100$) and the clustered
-  interval is narrow. The reported weather effects are therefore, if anything, conservative.
+  interval is narrow. The reported early-day effects are therefore, if anything, conservative.
+\item The comparison Q5 stopped a wrong Silver table: Spark returned other ballot counts than pandas in 2 of 70,970 rows. Spark had
+  read the absentee files line by line, which cuts a record in two when a quoted text field contains a line break. A test with such
+  records reproduced the symptom; the files are now read with \code{multiLine}, all tables are identical, and the case is part of U4.
 \end{enumerate}
 
 \section{Evaluation of the Models in Different Scenarios}
@@ -305,8 +321,23 @@ Election day, without Helene counties 2024 & $-69.4\%$ [$-88.6$, $-17.6$] & $+2.
 \end{xltabular}
 }
 
-The election-day estimates rest on three election days only and change strongly when the Helene counties are removed, so
-the nowcast uses the early-day effects (with NWS alerts) for election-day voters.
+The election-day estimates rest on three election days only and change strongly when the Helene counties are removed.
+The nowcast therefore uses partial pooling of the early-day and election-day effects (models with NWS alerts). The table shows how
+the pooled effect of $+10$~mm of rain depends on the assumed standard deviation $\tau$ of the difference between them.
+
+{\scriptsize
+\begin{xltabular}{\textwidth}{|L|r|r|}
+\hline
+\thead \textbf{$\tau$ (log scale)} & \textbf{All election-day rows} & \textbf{Without Helene counties 2024} \\
+\hline
+0 (same effect) & $-3.0\%$ [$-6.6$, $+0.8$] & $-2.5\%$ [$-6.2$, $+1.4$] \\
+0.02 & $-3.6\%$ [$-8.6$, $+1.7$] & $-2.7\%$ [$-7.9$, $+2.8$] \\
+\textbf{0.05 (used)} & $\mathbf{-6.3\%}$ [$-14.8$, $+2.9$] & $-3.6\%$ [$-13.1$, $+7.0$] \\
+0.10 & $-11.6\%$ [$-23.5$, $+2.2$] & $-6.7\%$ [$-23.0$, $+13.1$] \\
+$\infty$ (election days only) & $-20.8\%$ [$-35.8$, $-2.3$] & $-48.3\%$ [$-74.7$, $+5.9$] \\
+\hline
+\end{xltabular}
+}
 
 \subsection{Nowcast Scenarios for North Carolina}
 
@@ -319,21 +350,22 @@ Margin in the application's convention: $R-D$, positive = Republican lead. Basel
 \thead \textbf{Scenario} & \textbf{NC margin} & \textbf{95\% range} & \textbf{Change} \\
 \hline
 Baseline (base election-day weather) & $+1.92$ & [$+1.92$, $+1.92$] & $0.00$ \\
-$+10$~mm rain everywhere & $+1.90$ & [$+1.87$, $+1.93$] & $-0.02$ \\
-$+25$~mm rain everywhere & $+1.87$ & [$+1.80$, $+1.95$] & $-0.05$ \\
-$+20$~km/h gusts everywhere & $+1.95$ & [$+1.93$, $+1.97$] & $+0.03$ \\
-$-10$~°C everywhere & $+1.89$ & [$+1.87$, $+1.91$] & $-0.03$ \\
-NWS warning in every county & $+1.94$ & [$+1.89$, $+1.99$] & $+0.02$ \\
-Flood alert in every county & $+1.93$ & [$+1.89$, $+1.97$] & $+0.01$ \\
-$+1$ relative accident level (what-if) & $+1.92$ & [$+1.91$, $+1.93$] & $0.00$ \\
+$+10$~mm rain everywhere & $+1.87$ & [$+1.80$, $+1.94$] & $-0.05$ \\
+$+25$~mm rain everywhere & $+1.79$ & [$+1.64$, $+1.98$] & $-0.13$ \\
+$+50$~mm rain everywhere & $+1.68$ & [$+1.42$, $+2.04$] & $-0.24$ \\
+$+20$~km/h gusts everywhere & $+1.94$ & [$+1.88$, $+1.99$] & $+0.02$ \\
+$-10$~°C everywhere & $+1.93$ & [$+1.86$, $+2.01$] & $+0.01$ \\
+NWS warning in every county & $+1.94$ & [$+1.85$, $+2.04$] & $+0.02$ \\
+Flood alert in every county & $+1.93$ & [$+1.84$, $+2.02$] & $+0.01$ \\
+$+1$ relative accident level (what-if) & $+1.92$ & [$+1.84$, $+2.00$] & $0.00$ \\
 National swing $+2$~pp (R) & $+3.92$ & [$+3.92$, $+3.92$] & $+2.00$ \\
 National swing $-2$~pp (D) & $-0.08$ & [$-0.08$, $-0.08$] & $-2.00$ \\
 \hline
 \end{xltabular}
 }
 
-Weather, alerts and accidents move the North Carolina margin by at most 0.05 percentage points, two orders of magnitude
-less than a 2-point national swing, which flips the state. This agrees with the exploratory analysis (party composition
+Weather, alerts and accidents move the North Carolina margin only a little (25~mm of rain everywhere: 0.13 percentage points), while
+a 2-point national swing flips the state. This agrees with the exploratory analysis (party composition
 of voters does not change with the weather).
 
 \end{document}

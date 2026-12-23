@@ -265,7 +265,7 @@ def main() -> None:
              "| Scenario | NC margin (pp) | 95% range from weather effects | Change vs baseline | Election-day ballots |",
              "|---|---:|---|---:|---:|"]
     scen = {"baseline (base election-day weather)": {}, "+10 mm rain everywhere": {"rain_mm": 10},
-            "+25 mm rain everywhere": {"rain_mm": 25}, "+20 km/h gusts everywhere": {"gust_kmh": 20},
+            "+25 mm rain everywhere": {"rain_mm": 25}, "+50 mm rain everywhere": {"rain_mm": 50}, "+20 km/h gusts everywhere": {"gust_kmh": 20},
             "-10 degC everywhere": {"temp_c": -10}, "NWS warning in every county": {"alerts": ("warning_any",)},
             "flood alert in every county": {"alerts": ("flood_alert",)},
             "+1 relative accident level (what-if)": {"accidents_rel": 1}, "national swing +2 pp (R)": {"swing_pp": 2},
