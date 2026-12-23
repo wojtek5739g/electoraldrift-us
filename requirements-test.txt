@@ -1,0 +1,8 @@
+# Extra packages for the full test suite (python -m unittest discover tests).
+# Without pyspark/fastapi/psycopg the related tests are skipped, not failed.
+# PySpark also needs Java 17. Versions match deploy/data/Dockerfile.
+-r requirements.txt
+-r app/backend/requirements.txt
+httpx>=0.27
+pyspark==3.5.3
+delta-spark==3.2.1
