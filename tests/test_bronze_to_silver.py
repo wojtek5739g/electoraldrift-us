@@ -86,6 +86,9 @@ class BronzeToSilver(unittest.TestCase):
                      rnd.choice(["ACCEPTED", "accepted - cured", "SPOILED", "", "PENDING"]),
                      rnd.choice(["DEM", "REP", "UNA", "LIB", ""]), rnd.choice(dates) if i else f"10/20/{y}",
                      rnd.choice(["MAIL", "ONE-STOP", "EARLY VOTING"])] for i in range(4000)]
+            # an address may contain a line break: the record must not be cut in two
+            for i, brk in ((5, "\n"), (6, "\r\n"), (7, "\r")):
+                rows[i] = ["WAKE", f"12 MAIN ST{brk}APT 4", "ACCEPTED", "DEM", f"10/20/{y}", "MAIL"]
             c = d.replace("_", "")
             zipped(dirs["BRONZE"] / "nc_absentee" / f"absentee_{c}.zip", f"absentee_{c}.csv",
                    ["county_desc", "voter_last_name", "ballot_rtn_status", "voter_party_code", "ballot_rtn_dt", "ballot_req_type"], rows, ",")

@@ -74,9 +74,12 @@ def unpacked(path: Path, suffix: str):
             out.unlink(missing_ok=True)
 
 
-def read_text(spark: SparkSession, path: Path, needed: list[str], sep: str = ",") -> DataFrame:
-    """Selected columns of a delimited file, all as strings, missing values as NULL."""
-    df = spark.read.csv(path.as_uri(), header=True, sep=sep, encoding="ISO-8859-1", quote='"', escape='"')
+def read_text(spark: SparkSession, path: Path, needed: list[str], sep: str = ",", line_breaks: bool = False) -> DataFrame:
+    """Selected columns of a delimited file, all as strings, missing values as NULL.
+    line_breaks: quoted fields may contain line breaks (free-text addresses). Such a file cannot be split, so
+    Spark reads it in one task; otherwise it is read in parallel."""
+    df = spark.read.csv(path.as_uri(), header=True, sep=sep, encoding="ISO-8859-1", quote='"', escape='"',
+                        multiLine=line_breaks)
     names = {c.strip().strip('"').lower(): c for c in df.columns}
     missing = [c for c in needed if c.lower() not in names]
     if missing:
@@ -101,7 +104,7 @@ def nc_absentee(spark: SparkSession, stats: dict) -> dict[str, DataFrame]:
         if zpath is None:
             raise FileNotFoundError(f"absentee_{compact}.zip")
         with unpacked(zpath, ".csv") as path:
-            raw = read_text(spark, path, [*keys, absentee.STATUS])
+            raw = read_text(spark, path, [*keys, absentee.STATUS], line_breaks=True)
             accepted = F.upper(F.coalesce(F.col(absentee.STATUS), F.lit(""))).startswith("ACCEPTED")
             # one pass over the file: rows read and accepted ballots per group
             agg = keep(raw.groupBy(*keys).agg(F.count("*").alias("_rows"),
@@ -235,6 +238,9 @@ def compare(spark: SparkSession, table: str, df: DataFrame) -> tuple[str, bool]:
     bad = (r.only_s or 0) + (r.only_p or 0) + (r["diff"] or 0)
     if bad == 0:
         return f"identical ({r.n:,} rows)", True
+    # the differing groups (counts per group, no personal data) show where to look
+    print(f"  {table}: first differing rows (_s = Spark, _p = pandas)", flush=True)
+    j.where(F.col("in_p").isNull() | F.col("in_s").isNull() | differs).drop("in_s", "in_p").show(20, truncate=False)
     return f"DIFFERENT: {r.only_s} rows only in Spark, {r.only_p} only in pandas, {r['diff']} with other values", False
 
 

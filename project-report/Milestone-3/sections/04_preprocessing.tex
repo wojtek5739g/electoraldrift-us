@@ -13,7 +13,7 @@ copies for the model scripts. All features are listed in Appendix~\ref{app:featu
 \begin{enumerate}
 \item \textbf{Bronze to Silver with Spark:} the NC absentee files, the NC voter history (35.0M rows) and US
   Accidents (7.7M rows) are cleaned by \code{bronze_to_silver.py} instead of pandas. Spark cannot read ZIP
-  archives, so each file is unpacked, read once in parallel and deleted; only aggregates are stored, because
+  archives, so each file is unpacked, read once and deleted; only aggregates are stored, because
   the rows contain personal voter data. The rules are unchanged, and each table is compared row by row with
   the pandas result before it replaces the old one. The remaining sources are small and stay in pandas
   (\code{silver_to_delta.py} stores them as Delta tables).
