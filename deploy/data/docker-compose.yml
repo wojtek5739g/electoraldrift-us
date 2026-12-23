@@ -19,5 +19,29 @@ services:
       - ivy_cache:/root/.ivy2   # Spark package cache (Delta Lake, hadoop-aws)
     profiles: ["jobs"]          # not started by "up"; run on demand with "run --rm jobs ..."
 
+  # Polls DriveNC every minute and saves the events to data/bronze/drivenc_events and the bucket (history for the
+  # live accident feature). Runs all the time and starts again after a reboot. Same image as jobs: build jobs first.
+  #   docker compose --env-file .env -f deploy/data/docker-compose.yml --profile collect up -d drivenc-collector
+  drivenc-collector:
+    image: electoraldrift-data-jobs
+    pull_policy: never
+    command: ["python", "src/acquisition/collect_drivenc.py"]
+    restart: unless-stopped
+    stop_grace_period: 60s        # time for the last upload
+    env_file:
+      - path: ../../.env          # DRIVENC_API_KEY, S3 keys, bucket
+        required: false
+    environment:
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required   # newer boto3 checksums are not accepted by every S3 service
+    working_dir: /workspace
+    volumes:
+      - ../..:/workspace
+    healthcheck:                  # healthy = a poll was recorded in the last 10 minutes
+      test: ["CMD-SHELL", "find data/bronze/drivenc_events -name 'polls_*.csv' -mmin -10 | grep -q ."]
+      interval: 5m
+      timeout: 10s
+      start_period: 2m
+    profiles: ["collect"]
+
 volumes:
   ivy_cache:
