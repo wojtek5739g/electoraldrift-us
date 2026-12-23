@@ -11,16 +11,117 @@ cloud; the speed layer is planned for Milestone~4.
 \item \textbf{Infrastructure (Terraform, OVHcloud):} an application VM and a data VM in one private
   network, and an Object Storage (S3) bucket for the lakehouse. The database port is open only on the
   private network; SSH only from the administrators' addresses.
-\item \textbf{Batch layer (data VM):} the acquisition scripts write Bronze files and Silver CSV tables; the
-  Silver files are uploaded to the bucket and converted into \textbf{Delta} tables by Spark
-  (\code{silver_to_delta.py}); Spark builds the \textbf{Gold} tables (\code{build_gold.py}); the model
+\item \textbf{Batch layer (data VM):} the acquisition scripts write Bronze files. Spark cleans the three
+  large sources directly from Bronze into Silver \textbf{Delta} tables (\code{bronze_to_silver.py}); the small
+  sources are cleaned by the scripts and converted into Delta tables (\code{silver_to_delta.py}); Spark builds the \textbf{Gold} tables (\code{build_gold.py}); the model
   scripts train Models~1 and~2 and compute the nowcast inputs.
-\item \textbf{Serving layer (application VM):} \code{load_serving.py} loads the nowcast tables into
-  \textbf{PostgreSQL + PostGIS} in one transaction; the \textbf{FastAPI} back end serves county results and
-  the nowcast (\code{/api/nowcast/\{state\}}) and recomputes it for every slider move; the \textbf{React}
-  front end draws the map and the sliders; \textbf{Caddy} provides HTTPS.
-\item \textbf{Speed layer (planned, Milestone~4):} producers poll NWS alerts and DriveNC events every 60~s and
-  Open-Meteo every 2~hours and publish to \textbf{Redpanda}; \textbf{Spark Structured Streaming} computes the
-  live features with the same code as the batch layer (\code{alert_features.py}, \code{road_features.py})
-  and writes them to PostgreSQL. \pending{confirm whether Redpanda or direct ingestion by Spark is used.}
+\item \textbf{Serving layer (application VM):} \code{load_serving.py} writes the nowcast inputs to
+  \textbf{MongoDB} as a new version (one document per county) and then switches a pointer document to it;
+  this single-document update is atomic, so the application never reads a half-loaded state. The
+  \textbf{FastAPI} back end serves county results and the nowcast (\code{/api/nowcast/{state}}) and
+  recomputes it for every slider move; the \textbf{React} front end draws the map and the sliders;
+  \textbf{Caddy} provides HTTPS.
+\item \textbf{Speed layer (planned, Milestone~4):} producers, \textbf{Redpanda} and \textbf{Spark Structured
+  Streaming} turn live weather, alerts and road events into the current conditions of each county. The
+  approach is documented in Section~\ref{sec:speed}.
 \end{enumerate}
+
+\subsection{Speed Layer: Documented Approach}
+\label{sec:speed}
+
+The producers for NWS and DriveNC exist since Milestone~2 (\code{stream_nws_alerts.py},
+\code{stream_drivenc_events.py}, writing to files); everything else in this section is the design to be
+implemented in Milestone~4. The speed layer answers one question: \emph{what are the conditions in each county
+now, and what does the nowcast say under them?} It does not train models; it applies the Model~2 effects
+estimated by the batch layer.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw=black!70, rounded corners=2pt, fill=white, text width=3.0cm, align=center,
+              font=\scriptsize, inner sep=4pt, minimum height=1.35cm},
+  plan/.style={box, dashed},
+  done/.style={box, draw=green!50!black, line width=0.9pt},
+  flow/.style={-{Stealth[length=2.2mm]}, thick, black!65},
+  lbl/.style={font=\scriptsize, fill=white, inner sep=1.5pt, align=center}
+]
+\node[done] (nws) at (0,3.6) {\textbf{NWS alerts}\\every 60 s};
+\node[done] (road) at (0,1.8) {\textbf{DriveNC events}\\every 60 s};
+\node[plan] (wx) at (0,0) {\textbf{Open-Meteo forecast}\\every 30 min};
+\node[plan] (rp) at (4.6,1.8) {\textbf{Redpanda}\\3 topics,\\7-day retention};
+\node[plan] (sp) at (9.2,1.8) {\textbf{Spark Structured Streaming}\\60 s micro-batches, shared feature code};
+\node[plan] (br) at (9.2,-0.9) {\textbf{Bronze (Delta)}\\raw message archive};
+\node[plan] (mg) at (14.0,1.8) {\textbf{MongoDB}\\\code{live_conditions},\\\code{nowcast_live}};
+\node[done] (api) at (18.4,1.8) {\textbf{FastAPI + React}\\map, sliders, ``Prediction at'' bar};
+\node[done] (bt) at (14.0,4.3) {\textbf{Batch layer}\\county baselines,\\Model 2 effects};
+\draw[flow] (nws.east) -- (rp.north west);
+\draw[flow] (road) -- (rp);
+\draw[flow] (wx.east) -- (rp.south west);
+\draw[flow] (rp) -- (sp);
+\draw[flow] (rp.south) |- (br.west);
+\draw[flow] (sp) -- node[lbl, above=2pt]{upsert} (mg);
+\draw[flow] (bt) -- (mg);
+\draw[flow] (mg) -- (api);
+\end{tikzpicture}}
+\caption{Speed layer. Green solid border: exists in Milestone~3 (producers write to files, the application
+reads the batch data only); dashed border: planned for Milestone~4.}
+\label{fig:speed}
+\end{figure}
+
+\paragraph{Sources and topics.} Each producer is a small container on the data VM that polls one API and
+publishes JSON messages with the poll time.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{|P{3.4cm}|P{1.6cm}|L|L|}
+\hline
+\thead \textbf{Topic (key)} & \textbf{Polling} & \textbf{Message} & \textbf{How it is processed} \\
+\hline
+\code{weather_alerts} (state) & 60 s & one message per poll: all alerts active in NC (VTEC and UGC codes) &
+\emph{state}: the newest poll replaces the previous one \\
+\hline
+\code{road_events} (event ID) & 60 s & one message per event & \emph{event}: counted once per event ID, on its
+start date \\
+\hline
+\code{weather_forecast} (state) & 30 min & one message per poll: today's rain sum, maximum gust and
+temperature for 100 counties & \emph{state}: the newest poll replaces the previous one, never summed \\
+\hline
+\end{tabularx}
+\caption{Topics of the speed layer.}
+\label{tab:topics}
+\end{table}
+
+\paragraph{Stream processing.} One Structured Streaming query reads the topics with a 60~s trigger and handles
+each micro-batch in \code{foreachBatch}:
+\begin{enumerate}
+\item \textbf{Validate} the messages against a fixed schema; invalid ones go to a \code{dead_letter} topic.
+\item \textbf{Compute the features} with the modules of the batch layer (\code{alert_features.py},
+  \code{road_features.py}), so training and live features have the same definition: alert flags for voting
+  hours (07:00--19:30, Eastern Time) and daily weather values in the units of Model~2.
+\item \textbf{Upsert} one document per county into \code{live_conditions}; a value is replaced only by a newer
+  poll time, so late messages cannot overwrite current data.
+\item \textbf{Recompute the nowcast} with the formulas of \code{nowcast.py} and store it, with its time, in
+  \code{nowcast_live}.
+\end{enumerate}
+A second query archives all raw messages to Bronze, from which the live accident baseline is built (at least
+28 days are needed). Until then, and because no accident effect was measured, accidents stay a what-if slider.
+
+\paragraph{Merging with the batch layer.} The nowcast multiplies the election-day ballots by
+$\exp\bigl(\sum_f \beta_f (x_{f}^{\text{now}} - x_{f}^{2024})\bigr)$. The batch layer supplies the effects
+$\beta_f$, the 2024 conditions and the ballots; the speed layer supplies only $x_f^{\text{now}}$. Sliders are
+added on top of $x_f^{\text{now}}$ in the back end, for one user, and never change the stored live data.
+
+\paragraph{Failures and late data.} Spark checkpoints the topic offsets, so after a restart it continues where
+it stopped. Delivery is at-least-once, and the writes are idempotent (keyed by county or event ID), so
+repeated messages do not change the result. A failed poll sends no message, so the last known state stays in
+place: an alert is removed only by a successful poll without it, or at its announced end. If a source is
+silent for too long (alerts: 5~minutes, weather: 90~minutes), the interface marks it as outdated; without any live data it falls back to the
+2024 conditions, i.e.\ to the batch result shown in Milestone~3.
+
+\paragraph{Latency and acceptance tests.} A new alert waits at most 60~s for the poll and 60~s for the trigger;
+the target from publication to the map is under 3~minutes. Milestone~4 will verify the layer with four tests:
+(1)~replaying an archived day gives the same alert features as the batch code; (2)~sending every message twice does not
+change the result; (3)~stopping Spark for 10~minutes loses no messages; (4)~the measured end-to-end latency
+meets the target.

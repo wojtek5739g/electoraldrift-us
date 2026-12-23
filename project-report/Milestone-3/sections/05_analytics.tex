@@ -123,7 +123,7 @@ The nowcast answers ``what if the election in North Carolina were held today?'':
 \item \textbf{Calibration:} each county is shifted by a logit offset so that the base scenario reproduces
   the Model~1 prediction exactly; the national swing slider then moves all counties together.
 \end{enumerate}
-The application keeps these inputs in PostgreSQL and recomputes the result in the back end for every slider
+The application keeps these inputs in MongoDB and recomputes the result in the back end for every slider
 move; the ranges come from the confidence intervals of the effects.
 
 \begin{table}[H]

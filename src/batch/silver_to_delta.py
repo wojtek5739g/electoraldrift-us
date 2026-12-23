@@ -6,6 +6,9 @@ lakehouse/silver/<table>. Files of the same entity (e.g. one per election) becom
 election taken from the file name. Key columns (county_fips, state, ...) stay strings, so leading zeros
 survive; `date` becomes a DATE column.
 
+The five tables of the large sources (NC absentee, NC voter history, US Accidents) are built from bronze by
+bronze_to_silver.py and skipped here unless named with --only.
+
 Run on the data VM:
     docker compose --env-file .env -f deploy/data/docker-compose.yml run --rm -T jobs python src/batch/silver_to_delta.py
 Output: Delta tables + reports/lakehouse_silver.md (rows and columns per table, CSV vs Delta row check).
@@ -40,6 +43,9 @@ TABLES = {
     "unemployment_election_features": ("silver", "unemployment_election_features.csv", None, None),
     "medsl_county_returns": ("bronze", "medsl/countypres_2000-2024.csv", None, None),
 }
+# built directly from bronze by bronze_to_silver.py (Spark); converted here from the pandas CSV only on request (--only)
+FROM_BRONZE = {"nc_early_votes_daily", "nc_voter_history_counts", "nc_election_day_votes",
+               "nc_accidents_daily", "nc_accidents_election_windows"}
 # identifiers that look numeric but must keep leading zeros / exact text
 STRING_COLS = {"county_fips", "fips", "state", "county", "state_fips", "state_po", "ugc", "county_desc",
                "gkg_id", "event_id", "incident_id", "version"}
@@ -80,7 +86,7 @@ def main() -> int:
     spark = get_spark("silver_to_delta")
     results = []
     for table, spec in TABLES.items():
-        if a.only and table not in a.only:
+        if table not in a.only if a.only else table in FROM_BRONZE:
             continue
         try:
             r = convert(spark, table, *spec)

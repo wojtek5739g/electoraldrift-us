@@ -3,7 +3,7 @@
 
 The acquisition modules write raw files to \textbf{Bronze} and cleaned county~$\times$~day or
 county~$\times$~year tables to \textbf{Silver} (PM2). In Milestone~3 the Silver tables are stored as
-\textbf{Delta} tables in the lakehouse (\code{silver_to_delta.py}), and the \textbf{Gold} layer is built with
+\textbf{Delta} tables in the lakehouse, and the \textbf{Gold} layer is built with
 \textbf{PySpark} (\code{build_gold.py}) on the data VM. The Gold step joins the Silver tables into one
 model-ready table per model, runs quality checks (\code{reports/gold_summary.md}) and also writes local CSV
 copies for the model scripts. All features are listed in Appendix~\ref{app:features}.
@@ -11,6 +11,12 @@ copies for the model scripts. All features are listed in Appendix~\ref{app:featu
 \subsection{Changes to the PM2 Implementation}
 
 \begin{enumerate}
+\item \textbf{Bronze to Silver with Spark:} the NC absentee files, the NC voter history (35.0M rows) and US
+  Accidents (7.7M rows) are cleaned by \code{bronze_to_silver.py} instead of pandas. Spark cannot read ZIP
+  archives, so each file is unpacked, read once in parallel and deleted; only aggregates are stored, because
+  the rows contain personal voter data. The rules are unchanged, and each table is compared row by row with
+  the pandas result before it replaces the old one. The remaining sources are small and stay in pandas
+  (\code{silver_to_delta.py} stores them as Delta tables).
 \item \textbf{Election-day votes:} \code{batch_nc_voter_history.py} reads the statewide NC voter history
   (35.0M rows) and keeps only counts per election, county, voting method and registration party (the rows
   identify voters). Election day = methods ``election day in-person'' and ``election day curbside'';

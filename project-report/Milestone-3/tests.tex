@@ -57,7 +57,7 @@ All tests are automated with Python \textbf{unittest} and stored in the reposito
 \begin{enumerate}
 \item \textbf{Functional tests of the analytical module} (\code{tests/test_analytics.py}, A1--A13) run offline on
   small synthetic data with a known answer: Model~1, Model~2, the nowcast and the serving API.
-\item \textbf{Functional tests of updated features} (U1--U3): the new NC voter-history module and the Gold layer
+\item \textbf{Functional tests of updated features} (U1--U4): the new NC voter-history module, the Silver and the Gold layer
   on Spark.
 \item \textbf{Quality tests} (Q1--Q4) check the real Gold tables and the nowcast built on the data VM.
 \item \textbf{Model evaluation} (Section~\ref{sec:eval}) compares the models in several scenarios.
@@ -136,7 +136,7 @@ tests and the 6 alert-feature tests still pass (32/32), so the Milestone~3 chang
 & Support recovered ($\pm0.001$); with impossible data all values stay within the bounds $[0.03, 0.97]$.
 & \pass. \\
 \hline
-\textbf{A12} & \textbf{Batch = serving.} The web-app nowcast (\code{nowcast_service.py}, PostgreSQL inputs) equals the
+\textbf{A12} & \textbf{Batch = serving.} The web-app nowcast (\code{nowcast_service.py}, MongoDB inputs) equals the
   batch version (\code{nowcast.py}).
 & Same synthetic inputs in both shapes; scenario: swing $+1.5$, rain $+10$~mm, gusts $-5$~km/h, $+3$~°C, flood alert,
   accidents $+1$.
@@ -175,6 +175,12 @@ tests and the 6 alert-feature tests still pass (32/32), so the Milestone~3 chang
 & ACS releases 2014, 2018, 2022 for one county and 2018 only for a Connecticut county; run \code{attach_acs} with the Model~1 mapping.
 & 2016 $\rightarrow$ 2014, 2020 $\rightarrow$ 2018, 2024 $\rightarrow$ 2022 (not 2024); Connecticut falls back to its latest release.
 & \pass. \\
+\hline
+\textbf{U4} & \textbf{Silver on Spark = pandas} (\code{tests/test_bronze_to_silver.py}).
+& 1.~Synthetic absentee, voter-history and accident files with missing values, quotes, invalid dates and other states.
+  2.~Run the pandas modules and \code{bronze_to_silver.py}. 3.~Compare the five tables. 4.~Change one table and compare again.
+& All tables identical (counts exact, ratios $\pm10^{-6}$); the changed table is reported as different; no unpacked file is left.
+& \pass{} (run of 23 December 2026, 4 test methods). \\
 \hline
 \end{xltabular}
 }

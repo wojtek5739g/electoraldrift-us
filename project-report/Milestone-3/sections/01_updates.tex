@@ -31,17 +31,23 @@ as planned.
 
 \begin{enumerate}
 \item \textbf{Cloud deployment:} two OVHcloud virtual machines created with \textbf{Terraform} and joined by a
-  private network: an \textbf{application VM} (React front end, FastAPI back end, Caddy, \textbf{PostgreSQL
-  + PostGIS}) and a \textbf{data VM} (a container with Python and \textbf{PySpark} for acquisition, the
+  private network: an \textbf{application VM} (React front end, FastAPI back end, Caddy,
+  \textbf{MongoDB}) and a \textbf{data VM} (a container with Python and \textbf{PySpark} for acquisition, the
   lakehouse jobs and model training). The \textbf{lakehouse} is an OVHcloud Object Storage (S3) bucket with
   \textbf{Delta Lake} tables. The database is reachable only over the private network.
-\item \textbf{Spark instead of pandas for the lakehouse:} the Silver CSV files become Delta tables
-  (\code{silver_to_delta.py}) and the Gold layer is built with PySpark (\code{build_gold.py}, the Spark
+\item \textbf{Spark instead of pandas for the lakehouse:} the three large row-level sources (NC absentee
+  files, NC voter history, US Accidents) are cleaned from Bronze to Silver with Spark
+  (\code{bronze_to_silver.py}); the small sources are cleaned by the acquisition scripts and stored as Delta
+  tables (\code{silver_to_delta.py}); the Gold layer is built with PySpark (\code{build_gold.py}, the Spark
   version of the Milestone~3 pandas prototype \code{features.py}). This answers the PM2 review comment on the
   use of pandas.
-\item \textbf{Serving from PostgreSQL:} \code{load_serving.py} loads the nowcast inputs (county baselines,
-  ballots, support per registration group, Model~2 effects) into PostgreSQL; the web application computes
-  the nowcast for each slider move from these tables.
+\item \textbf{MongoDB instead of PostgreSQL + PostGIS for serving:} the application always reads whole
+  counties by key and never joins or aggregates in the database, so one document per county (results,
+  baseline, ballots per registration group, conditions) fits the access pattern better than four joined
+  tables. The speed layer will update single counties with idempotent upserts, and live sources can add
+  fields without a schema migration. PostGIS was not used: the county polygons are a static GeoJSON file.
+  The data volume is small, so the reason is the data model, not scale. \code{load_serving.py} loads the
+  nowcast inputs; the web application computes the nowcast for each slider move from these documents.
 \item \textbf{Weather alerts with history:} alert history for the four early-voting windows comes from the
   \textbf{Iowa Environmental Mesonet} archive of NWS warnings (\code{batch_nws_history.py}); one shared module
   (\code{alert_features.py}) turns the archive and the live NWS feed into the same county~$\times$~day
@@ -49,7 +55,7 @@ as planned.
 \item \textbf{Live weather values from the training source} (planned, Milestone~4): the models are trained
   on daily Open-Meteo values, whereas NWS alerts are categories. Live values will therefore come from the
   \textbf{Open-Meteo forecast API} (observed part of the day plus the forecast for the rest of the day), polled
-  every 2~hours for the swing-state counties within the free limit of 10,000 calls per day. In the speed
+  every 30~minutes for the 100 NC counties (4,800 county requests per day, within the free limit of 10,000). In the speed
   layer accidents are \emph{events} (counted once per event ID), while weather values and alerts are
   \emph{state} (each poll replaces the previous value and is never summed).
 \item \textbf{Web application:} \textbf{React} with a \textbf{FastAPI} back end replaces the Streamlit prototype

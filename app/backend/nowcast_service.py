@@ -1,4 +1,4 @@
-"""Nowcast for North Carolina, computed live from the serving tables in Postgres.
+"""Nowcast for North Carolina, computed live from the serving collections in MongoDB.
 
 Same formulas as src/analytics/nowcast.py (the batch version that writes the report); this copy uses numpy
 only, so the API image stays small. The inputs are loaded by src/batch/load_serving.py on the data VM.
@@ -16,9 +16,11 @@ import threading
 import time
 
 import numpy as np
-import psycopg
+from pymongo import MongoClient
+from pymongo.errors import PyMongoError
 
 DATABASE_URL = os.getenv("DATABASE_URL", "")
+STATE = "NC"
 RELOAD_S = 60          # how often to check whether the batch job loaded new inputs
 WEATHER = {"precipitation_sum": ("precip_10mm", 10.0), "wind_gusts_10m_max": ("gust_10kmh", 10.0),
            "temperature_2m_max": ("temp_10c", 10.0)}
@@ -29,11 +31,12 @@ LIMITS = {"swing_pp": (-15.0, 15.0), "rain_mm": (0.0, 75.0), "gust_kmh": (-30.0,
           "temp_c": (-20.0, 20.0), "accidents_rel": (-2.0, 5.0)}
 
 _lock = threading.Lock()
+_client: MongoClient | None = None
 _cache: dict = {"data": None, "checked": 0.0, "version": None}
 
 
 class Unavailable(Exception):
-    """Serving tables missing or database unreachable."""
+    """Serving collections empty or database unreachable."""
 
 
 def _expit(x):
@@ -45,34 +48,37 @@ def _logit(p):
     return np.log(p / (1 - p))
 
 
-def _fetch() -> dict:
-    with psycopg.connect(DATABASE_URL, connect_timeout=5) as conn, conn.cursor() as cur:
-        meta = dict(cur.execute("SELECT key, value FROM serving.nowcast_meta").fetchall())
-        cols = ["county_fips", "name", "dem", "rep", "other", "total", "margin_pred_nat0", "two_party_base",
-                "other_share", *CONDITIONS]
-        rows = cur.execute(f"SELECT {', '.join(cols)} FROM serving.nowcast_county ORDER BY county_fips").fetchall()
-        support = dict(cur.execute("SELECT party, p_dem FROM serving.nowcast_support").fetchall())
-        ballots = cur.execute("SELECT county_fips, party, early, eday FROM serving.nowcast_ballots").fetchall()
-        effects = cur.execute("SELECT feature, model, coef, se, irr, irr_low, irr_high, p_value "
-                              "FROM serving.nowcast_effects ORDER BY feature").fetchall()
-    fips = [r[0] for r in rows]
-    idx = {f: i for i, f in enumerate(fips)}
+def _db():
+    """Database named in DATABASE_URL. One MongoClient per process: it is thread-safe and pools connections."""
+    global _client
+    if _client is None:
+        _client = MongoClient(DATABASE_URL, serverSelectionTimeoutMS=5000)
+    return _client.get_default_database()
+
+
+def _current_version(db) -> str | None:
+    doc = db.serving_current.find_one({"_id": STATE})
+    return doc["version"] if doc else None
+
+
+def _fetch(db, version: str) -> dict:
+    key = {"state": STATE, "version": version}
+    model = db.nowcast_models.find_one(key)
+    rows = list(db.nowcast_counties.find(key).sort("county_fips", 1))
+    if model is None or not rows:
+        raise Unavailable("serving collections are empty: run src/batch/load_serving.py")
+    support = model["support"]
     parties = sorted(support)
-    pidx = {p: j for j, p in enumerate(parties)}
-    early, eday = np.zeros((len(fips), len(parties))), np.zeros((len(fips), len(parties)))
-    for f, p, e, d in ballots:
-        early[idx[f], pidx[p]], eday[idx[f], pidx[p]] = e, d
-    col = lambda name: np.array([np.nan if r[cols.index(name)] is None else float(r[cols.index(name)])
-                                 for r in rows])
+    num = lambda v: np.nan if v is None else float(v)
+    col = lambda name: np.array([num(r[name]) for r in rows])
+    ballots = lambda kind: np.array([[r["ballots"][p][kind] for p in parties] for r in rows], dtype=float)
     return {
-        "meta": meta, "fips": fips, "names": [r[1] for r in rows], "parties": parties,
-        "dem": col("dem"), "rep": col("rep"), "other": col("other"),
+        "meta": model["meta"], "fips": [r["county_fips"] for r in rows], "names": [r["name"] for r in rows],
+        "parties": parties, "dem": col("dem"), "rep": col("rep"), "other": col("other"),
         "margin_model1": col("margin_pred_nat0"), "two_party": col("two_party_base"), "other_share": col("other_share"),
-        "base": {c: col(c) for c in CONDITIONS},
+        "base": {c: np.array([num(r["base_conditions"][c]) for r in rows]) for c in CONDITIONS},
         "base_logit": _logit(np.array([support[p] for p in parties])), "support": support,
-        "early": early, "eday": eday,
-        "effects": {r[0]: {"model": r[1], "coef": r[2], "se": r[3], "irr": r[4], "irr_low": r[5],
-                           "irr_high": r[6], "p_value": r[7]} for r in effects},
+        "early": ballots("early"), "eday": ballots("eday"), "effects": model["effects"],
     }
 
 
@@ -85,22 +91,20 @@ def data() -> dict:
         if not DATABASE_URL:
             raise Unavailable("DATABASE_URL is not set")
         try:
-            if _cache["data"] is not None:
-                with psycopg.connect(DATABASE_URL, connect_timeout=5) as conn:
-                    v = conn.execute("SELECT value FROM serving.nowcast_meta WHERE key = 'generated_at'").fetchone()
-                if v and v[0] == _cache["version"]:
-                    _cache["checked"] = now
-                    return _cache["data"]
-            d = _fetch()
-        except psycopg.Error as e:
-            if _cache["data"] is not None:          # keep serving the last good inputs
-                _cache["checked"] = now
-                return _cache["data"]
-            raise Unavailable(f"serving tables not available: {e.__class__.__name__}") from e
-        if not d["fips"]:
-            raise Unavailable("serving tables are empty: run src/batch/load_serving.py")
-        _cache.update(data=d, checked=now, version=d["meta"].get("generated_at"))
-        return d
+            db = _db()
+            version = _current_version(db)
+            if version is None:
+                raise Unavailable("serving collections are empty: run src/batch/load_serving.py")
+            if _cache["data"] is None or version != _cache["version"]:
+                _cache.update(data=_fetch(db, version), version=version)
+        except (PyMongoError, Unavailable) as e:
+            if _cache["data"] is None:
+                if isinstance(e, Unavailable):
+                    raise
+                raise Unavailable(f"serving database not available: {e.__class__.__name__}") from e
+            # keep serving the last good inputs
+        _cache["checked"] = now
+        return _cache["data"]
 
 
 def _offsets(d: dict, target_dem: np.ndarray) -> np.ndarray:

@@ -1,7 +1,7 @@
 """ElectoralDrift US - serving API (Milestone 3).
 
 - Certified 2024 presidential results for North Carolina (county polygons, GeoJSON file).
-- Nowcast "the election held today" for NC, computed live from the serving tables in PostgreSQL
+- Nowcast "the election held today" for NC, computed live from the serving collections in MongoDB
   (loaded by src/batch/load_serving.py on the data VM): Model 1 county margins + Model 2 election-day
   effects of weather, NWS alerts and accidents; the what-if sliders are query parameters.
 Features planned for later milestones are listed in /api/features so the UI can show them as "coming soon".
@@ -40,7 +40,7 @@ def _load(filename: str) -> dict:
 
 @app.get("/api/health")
 def health() -> dict:
-    """Liveness: always ok while the process runs; `nowcast` says whether the serving tables are usable."""
+    """Liveness: always ok while the process runs; `nowcast` says whether the serving data are usable."""
     try:
         meta = ns.data()["meta"]
         nowcast = {"ok": True, "generated_at": meta.get("generated_at")}

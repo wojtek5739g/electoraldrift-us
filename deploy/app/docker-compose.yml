@@ -11,7 +11,7 @@ services:
     restart: unless-stopped
     environment:
       CORS_ORIGINS: "https://${SITE_ADDRESS:-localhost}"
-      DATABASE_URL: "postgresql://electoraldrift:${POSTGRES_PASSWORD:-change-me}@postgres:5432/electoraldrift"
+      DATABASE_URL: "mongodb://electoraldrift:${MONGO_PASSWORD:-change-me}@mongo:27017/electoraldrift?authSource=admin"
     expose:
       - "8000"
     healthcheck:
@@ -45,26 +45,28 @@ services:
       - caddy_data:/data
       - caddy_config:/config
 
-  # Serving database. Published ONLY on the private-network IP (PRIVATE_IP=10.10.0.10 on OVHcloud),
-  # so the data VM can write to it and the internet cannot reach it. Without PRIVATE_IP: localhost only.
-  postgres:
-    image: postgis/postgis:16-3.4
+  # Serving database (documents). Published ONLY on the private-network IP (PRIVATE_IP=10.10.0.10 on
+  # OVHcloud), so the data VM can write to it and the internet cannot reach it. Without PRIVATE_IP: localhost only.
+  # MongoDB 5+ needs a CPU with AVX (check: grep -c avx /proc/cpuinfo). The cache is limited because
+  # the app VM has 4 GB of memory for all services.
+  mongo:
+    image: mongo:7
     restart: unless-stopped
+    command: ["--wiredTigerCacheSizeGB", "0.5"]
     environment:
-      POSTGRES_DB: electoraldrift
-      POSTGRES_USER: electoraldrift
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      MONGO_INITDB_ROOT_USERNAME: electoraldrift
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-change-me}
     ports:
-      - "${PRIVATE_IP:-127.0.0.1}:5432:5432"
+      - "${PRIVATE_IP:-127.0.0.1}:27017:27017"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - mongodata:/data/db
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U electoraldrift -d electoraldrift"]
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 30s
-      timeout: 5s
+      timeout: 10s
       retries: 5
 
 volumes:
   caddy_data:
   caddy_config:
-  pgdata:
+  mongodata:
