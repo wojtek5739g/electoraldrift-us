@@ -1,0 +1,88 @@
+\section{Data Pre-processing}
+\label{sec:prep}
+
+The acquisition modules write raw files to \textbf{Bronze} and cleaned county~$\times$~day or
+county~$\times$~year tables to \textbf{Silver} (PM2). In Milestone~3 the Silver tables are stored as
+\textbf{Delta} tables in the lakehouse (\code{silver_to_delta.py}), and the \textbf{Gold} layer is built with
+\textbf{PySpark} (\code{build_gold.py}) on the data VM. The Gold step joins the Silver tables into one
+model-ready table per model, runs quality checks (\code{reports/gold_summary.md}) and also writes local CSV
+copies for the model scripts. All features are listed in Appendix~\ref{app:features}.
+
+\subsection{Changes to the PM2 Implementation}
+
+\begin{enumerate}
+\item \textbf{Election-day votes:} \code{batch_nc_voter_history.py} reads the statewide NC voter history
+  (35.0M rows) and keeps only counts per election, county, voting method and registration party (the rows
+  identify voters). Election day = methods ``election day in-person'' and ``election day curbside'';
+  provisional and transfer votes (about 2\% of election-day voters) are left out, because they cannot be split
+  between early voting and election day. The file keeps 10 years of history, so election-day rows exist for
+  2020, 2022 and 2024 (0.89M, 1.57M and 1.16M ballots).
+\item \textbf{Weather alerts:} Silver tables from the IEM archive for the four 47-day windows. Alerts for NWS
+  forecast zones are mapped to counties with the NWS zone--county files; an alert counts on a county-day if it
+  is in effect during voting hours (07:00--19:30). Gold features: numbers of warnings, watches and
+  advisories, the highest significance and flags for flood, wind, tropical, storm and fog alerts (winter and
+  heat alerts never occur in the four windows and are left out). The live feed uses the same code.
+\item \textbf{New county features (Model~1):} shares of Hispanic, Black and non-Hispanic white residents (ACS)
+  and population density (log, from the Census Gazetteer land area).
+\item \textbf{Harmonisation:} in-person ballots labelled \code{ONE-STOP} (2016--2022) and \code{EARLY VOTING}
+  (2024) are merged; registration parties other than Democratic, Republican and unaffiliated (each below 1\%)
+  become \emph{other}.
+\item \textbf{MEDSL returns:} the \code{TOTAL} row is used where it exists, otherwise vote modes are summed
+  (2020, 2024); FIPS codes are zero-padded; Oglala Lakota County, SD is recoded (46113 $\rightarrow$ 46102);
+  Kansas City, MO, reported separately, is added to Jackson County; Alaska is excluded (results by election
+  district, not by borough).
+\end{enumerate}
+
+\subsection{Incomplete Data, Filtering and Aggregation}
+
+\begin{enumerate}
+\item Only \textbf{accepted} early ballots inside the \textbf{47 days ending on election day} are used,
+  aggregated to county~$\times$~day~$\times$~party; days without ballots are stored as zeros on a full grid.
+  Ballots with dates outside the voting window are excluded and logged (PM2). Election-day ballots are added
+  as one extra row per county and party (\code{ballot_kind = election_day}).
+\item Accidents are expressed relative to the county's own 120-day baseline (PM2, \code{road_features.py});
+  they are missing for 2024 (US Accidents ends in March 2023), so models with accident features use
+  2016--2022 only.
+\item County results become the two-party margin $(D-R)/(D+R)$ and the log of total votes.
+\item \textbf{Connecticut} reports recent ACS and BLS data by planning region instead of county, and a few
+  counties lack an ACS value or land area; these values are left missing (at most 26 of 9,338 Model~1 rows).
+  Tree models accept missing values; the linear model imputes the training median.
+\end{enumerate}
+
+\subsection{No Look-ahead and Feature Selection}
+
+A feature may only use information published before election day:
+
+\begin{enumerate}
+\item \textbf{ACS:} the newest 5-year release published before each election: 2014 release for 2016, 2018 for
+  2020, 2020 for 2022 and 2022 for 2024; the nowcast table uses the 2024 release.
+\item \textbf{Unemployment:} the August rate of the election year (October county data appear after election
+  day); the nowcast uses the latest available month (August 2026).
+\item \textbf{Target-based features} (e.g.\ a county's usual number of daily ballots) are computed inside each
+  training fold only.
+\item \textbf{Feature selection} follows the EDA: calendar features are always included as controls
+  (Section~\ref{sec:eda}); weather, alert and accident features are added in separate model variants to measure
+  their contribution. The 12-month change in unemployment is not used in Model~1, because in 2020 it is
+  dominated by the COVID shock.
+\end{enumerate}
+
+\subsection{Quality Checks of the Gold Tables}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{|P{2.6cm}|L|L|L|}
+\hline
+\thead \textbf{Check} & \textbf{\code{model2_nc_daily}} & \textbf{\code{model1_county}} & \textbf{\code{model1_nowcast}} \\
+\hline
+Grain & NC county $\times$ day $\times$ party $\times$ ballot kind & US county $\times$ election (2016, 2020, 2024) & US county, next election (lags from 2024) \\
+\hline
+Rows & 76,400 (75,200 early, 1,200 election day) & 9,338 & 3,112 \\
+\hline
+Duplicated keys, NaN/inf & 0, 0 & 0, 0 & 0, 0 \\
+\hline
+Missing values & accident features in 2024 (19,200 rows, expected) & at most 26 rows per feature (Connecticut, land area) & at most 8 rows per feature \\
+\hline
+\end{tabularx}
+\caption{Quality checks of the Gold tables (\code{build_gold.py}).}
+\end{table}

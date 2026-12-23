@@ -1,0 +1,157 @@
+\section{Analytical Module}
+\label{sec:analytics}
+
+The analytical module has three parts: \textbf{Model~1} predicts the result of every US county,
+\textbf{Model~2} measures how weather, NWS alerts and road accidents change daily voting in North
+Carolina, and the \textbf{nowcast} combines both into ``the election held today'' in North Carolina, which
+the application recomputes for every slider move. The code is in \code{src/analytics/}
+(\code{model1_county_swing.py}, \code{model2_nc_votes.py}, \code{nowcast.py}) and
+\code{app/backend/nowcast_service.py}; full metrics are in \code{reports/model1_metrics.md},
+\code{reports/model2_metrics.md} and \code{reports/nowcast_nc.md}. Errors are reported without sign; where a
+margin itself is shown, its direction is written out (``R~$+1.92$'' = Republican lead of 1.92 points).
+Functional tests of the module and the evaluation in further scenarios are in the separate Test
+Documentation.
+
+\subsection{Model 1 -- County Baseline}
+
+\paragraph{Task.} Regression of the change of the two-party margin of each county between two presidential
+elections. The EDA showed that the previous result explains almost all of the next one (correlation 0.995)
+and that most of the change is common to all counties. The prediction is therefore split into three parts:
+\[
+\text{margin}_{t} = \text{margin}_{t-1} + \text{national swing}_t + \text{relative swing}_{c,t}.
+\]
+The national swing is not known before the election and is a slider in the application; the model predicts
+only the relative swing of the county, from the previous margin and turnout, county size and density, ACS
+education, income, age and ethnicity, transit share and the August unemployment rate (BLS). The relative
+swing is standardised within each election (its spread changes from 10.5~pp in 2016 to 3.3~pp in 2024); the
+scale back to percentage points is chosen on validation, and the predictions are centred so that their
+vote-weighted mean is zero. A second model predicts the turnout change.
+
+\paragraph{Validation and metric.} Validation: a model trained on the 2016 swing predicts the 2020 swing;
+test: a model trained on the 2020 swing predicts 2024, which is used only for the final evaluation. Training
+on the most recent election only was better than on two (Test Documentation). Four learners were compared with
+a uniform swing; \textbf{Ridge regression} had the lowest validation error and was chosen. The main metric is
+the \textbf{vote-weighted mean absolute error} of the relative swing (large counties decide states); we also
+report the share of counties and states with the correct winner and how many of the 93 electoral votes of the
+seven swing states are called correctly.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{|L|r|r|r|r|r|}
+\hline
+\thead \textbf{Model (test 2024)} & \textbf{W.\ MAE swing} & \textbf{MAE margin} & \textbf{Counties} & \textbf{States} & \textbf{Swing EV} \\
+\hline
+Uniform swing (baseline) & 3.38 pp & 2.87 pp & 98.3\% & 50/50 & 93 \\
+\textbf{Ridge regression (chosen)} & \textbf{3.23 pp} & \textbf{2.94 pp} & \textbf{98.4\%} & \textbf{50/50} & \textbf{93} \\
+LightGBM & 3.20 pp & 2.87 pp & 98.3\% & 50/50 & 93 \\
+Random forest & 3.18 pp & 2.91 pp & 98.3\% & 50/50 & 93 \\
+CatBoost & 3.19 pp & 2.87 pp & 98.4\% & 50/50 & 93 \\
+\hline
+Ridge, national swing set to 0 & 3.23 pp & 3.37 pp & 97.5\% & 44/50 & 16 \\
+\hline
+\end{tabularx}
+\caption{Model~1 on the test election 2024 (national swing known unless stated).}
+\label{tab:model1}
+\end{table}
+
+\paragraph{Results.} All learners beat the uniform swing, but only slightly (3.18--3.23 vs.\ 3.38~pp;
+correlation of predicted and actual relative swing 0.43--0.46), as the unstable county features in the EDA
+suggested: the 2024 pattern (strong Republican shifts in large urban and Hispanic counties) differs from
+2016 and 2020. The decisive quantity is the national swing: with it every model calls all 50 states, without
+it every model misses the 2024 shift (44/50 states, 16 of 93 swing-state electoral votes). This is why the
+national swing is exposed as a slider. The turnout model (LightGBM) lowers the error from 8.10\% to 7.73\%.
+For the next election the chosen model predicts 3,112 counties, which are the baseline of the nowcast.
+
+\subsection{Model 2 -- Weather, Alerts and Accidents in North Carolina}
+
+\paragraph{Task.} Regression of the number of accepted early ballots per county, day and registration party
+(a count, so a Poisson loss). Features: daily precipitation, maximum gust and temperature, NWS alert
+indicators, the relative accident level, and the controls found in the EDA: the calendar (day of the week,
+days to the election, whether one-stop sites are open, midterm year) and the county's usual level of ballots,
+computed from the training elections only.
+
+\paragraph{Validation and metric.} \textbf{Leave-one-election-out}: each of 2016, 2020, 2022 and 2024 is
+predicted by a LightGBM model trained on the other three. Variants add one group of features to the
+calendar-only model. The metric is the Poisson deviance after scaling the predictions to the actual statewide
+total of the held-out election, so that it measures the day-to-day and county pattern, not the overall level
+(which comes from Model~1 or live counts).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{|L|r|r|r|r|r|}
+\hline
+\thead \textbf{Variant} & \textbf{2016} & \textbf{2020} & \textbf{2022 (midterm)} & \textbf{2024} & \textbf{Mean gain} \\
+\hline
+A: calendar only (deviance) & 69.5 & 107.9 & 21.6 & 52.4 & -- \\
+B: + weather & +10.7\% & $-0.6$\% & $-20.4$\% & +19.8\% & +2.4\% \\
+D: + NWS alerts & +11.5\% & $-0.9$\% & $-22.7$\% & +21.4\% & +2.3\% \\
+C: + road accidents (2016--2022) & 0.0\% & +4.1\% & $-3.4$\% & -- & +0.2\% \\
+\hline
+\end{tabularx}
+\caption{Model~2, leave-one-election-out: deviance of variant A and the change of the deviance against A on the
+same rows (positive = better).}
+\label{tab:model2}
+\end{table}
+
+\paragraph{Results.} Weather improves the prediction in 2016 and 2024, but not in 2020 (COVID, record mail
+voting) and clearly not in the 2022 midterm; alerts add nothing beyond weather (+0.2\%), and accidents add
+nothing. Whether one-stop sites are open and the county's usual level carry 85\% of the feature importance;
+all weather features together 1.4\%.
+
+\paragraph{Effect sizes.} LightGBM gives no interpretable effect with an interval, so the effects used by the
+nowcast come from a \textbf{Poisson regression} with election~$\times$~day fixed effects (counties compared on
+the same day), the log of the county's usual level per party as offset, and standard errors clustered by
+county. On early-voting days +10~mm of rain changes the number of ballots by $-2.7\%$ (95\% CI $-6.3$ to
+$+1.0$), +10~km/h of gusts by $+1.8\%$ ($+0.6$ to $+3.0$) and +10~°C by $+3.3\%$ ($+1.1$ to $+5.5$); the
+effects are similar for each registration party, with a slightly larger rain effect for registered
+Republicans ($-4.0\%$) than Democrats ($-2.1\%$). Election-day effects (2020--2024, from the voter history)
+rest on three days only and have very wide intervals, so the nowcast applies the early-day effects of the
+model with alerts to election-day voters as well.
+
+\subsection{Nowcast and What-If Scenarios}
+
+The nowcast answers ``what if the election in North Carolina were held today?'':
+\begin{enumerate}
+\item \textbf{Early and mail ballots} are fixed as cast in 2024, per county and registration party.
+\item \textbf{Election-day ballots} of 2024 (1,160,637) are scaled by the Model~2 effects of the chosen
+  weather and alerts; accidents are a what-if slider only.
+\item \textbf{Registration groups become votes} through an ecological regression of county results on the
+  registration of the voters: a registered Democrat votes Democratic with probability 0.97, a registered
+  Republican with 0.03, an unaffiliated voter with 0.49 (bounded to $[0.03, 0.97]$).
+\item \textbf{Calibration:} each county is shifted by a logit offset so that the base scenario reproduces
+  the Model~1 prediction exactly; the national swing slider then moves all counties together.
+\end{enumerate}
+The application keeps these inputs in PostgreSQL and recomputes the result in the back end for every slider
+move; the ranges come from the confidence intervals of the effects.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{|L|r|r|r|}
+\hline
+\thead \textbf{Scenario} & \textbf{NC margin} & \textbf{95\% range} & \textbf{Change (pp)} \\
+\hline
+Baseline (national swing 0) & R $+1.92$ & -- & -- \\
+$+25$~mm of rain in every county & R $+1.87$ & R $+1.80$ to R $+1.95$ & $-0.05$ \\
+$+20$~km/h gusts in every county & R $+1.95$ & R $+1.93$ to R $+1.97$ & $+0.03$ \\
+NWS warning in every county & R $+1.94$ & R $+1.89$ to R $+1.99$ & $+0.02$ \\
+National swing 2~pp towards the Republicans & R $+3.92$ & -- & $+2.00$ \\
+National swing 2~pp towards the Democrats & D $+0.08$ & -- & $-2.00$ \\
+\hline
+\end{tabularx}
+\caption{Nowcast scenarios for North Carolina (certified 2024 result: R $+3.26$). More scenarios in the Test
+Documentation.}
+\label{tab:nowcast}
+\end{table}
+
+\paragraph{Conclusion.} Weather, alerts and accidents move the North Carolina margin by at most
+0.05~percentage points, about a hundred times less than a 2-point national swing, which flips the state.
+This agrees with the EDA (the party composition of the voters does not change with the weather) and is the
+main analytical result of the project: the weather on election day could decide North Carolina only if the
+race were within a few hundredths of a point.
+
+\paragraph{Limitations.} The NC files give the party of registration, not the vote, so step~3 is an
+assumption at county level; the effects are correlational; election-day voting is observed in three
+elections only; in Milestone~3 the nowcast covers North Carolina only.

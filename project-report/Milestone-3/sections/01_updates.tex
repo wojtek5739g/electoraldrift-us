@@ -1,0 +1,57 @@
+\section{Updates to the PM2 Report}
+
+The goal of \textbf{ElectoralDrift US} is unchanged: a county-level nowcast of the US presidential vote
+with an \textbf{interactive choropleth map}, a \textbf{270-to-Win Electoral College bar} and
+\textbf{``What-If'' sliders}. Milestone~3 delivers the analytical module (exploratory analysis, the Gold
+layer, Models~1 and~2 and the nowcast) and moves the batch and serving layers to the cloud. All changes
+below are implemented in the project repository (branch \code{milestone3-cloudification}) unless marked
+as planned.
+
+\subsection{Business Assumptions}
+
+\begin{enumerate}
+\item \textbf{``The election held today'' in North Carolina:} the nowcast treats every day as election day.
+  Early and mail ballots are fixed as cast in 2024; election-day ballots react to the weather and NWS
+  alerts of the day through the Model~2 effects; registration groups are converted into votes for the
+  candidates and calibrated to the Model~1 county baseline (Section~\ref{sec:analytics}). In Milestone~3 the
+  nowcast and the application cover North Carolina, the only state with daily voting data.
+  \pending{extension to the other six swing states and the 270-to-Win bar: Milestone~3 or~4?}
+\item \textbf{Election-day votes added:} the NC absentee files contain only early and mail ballots. Election-day
+  votes per county and registration party now come from the \textbf{NC voter history} file (2020, 2022,
+  2024), so the weather effect on election day can be estimated and the nowcast can act on election-day
+  voters.
+\item \textbf{Road accidents:} the live accident feature needs 28 days of DriveNC history (it is relative
+  to the county's own baseline). In Milestone~3 accidents are a what-if slider only; the analysis also
+  shows no measurable effect of accidents (Section~\ref{sec:eda}).
+\item \textbf{Disinformation} (moved from Milestone~2): \pending{decide: (a) GDELT daily NC feature in
+  Model~2, or (b) moved to Milestone~4 / dropped with justification (no county-level history).}
+\end{enumerate}
+
+\subsection{Technical Assumptions}
+
+\begin{enumerate}
+\item \textbf{Cloud deployment:} two OVHcloud virtual machines created with \textbf{Terraform} and joined by a
+  private network: an \textbf{application VM} (React front end, FastAPI back end, Caddy, \textbf{PostgreSQL
+  + PostGIS}) and a \textbf{data VM} (a container with Python and \textbf{PySpark} for acquisition, the
+  lakehouse jobs and model training). The \textbf{lakehouse} is an OVHcloud Object Storage (S3) bucket with
+  \textbf{Delta Lake} tables. The database is reachable only over the private network.
+\item \textbf{Spark instead of pandas for the lakehouse:} the Silver CSV files become Delta tables
+  (\code{silver_to_delta.py}) and the Gold layer is built with PySpark (\code{build_gold.py}, the Spark
+  version of the Milestone~3 pandas prototype \code{features.py}). This answers the PM2 review comment on the
+  use of pandas.
+\item \textbf{Serving from PostgreSQL:} \code{load_serving.py} loads the nowcast inputs (county baselines,
+  ballots, support per registration group, Model~2 effects) into PostgreSQL; the web application computes
+  the nowcast for each slider move from these tables.
+\item \textbf{Weather alerts with history:} alert history for the four early-voting windows comes from the
+  \textbf{Iowa Environmental Mesonet} archive of NWS warnings (\code{batch_nws_history.py}); one shared module
+  (\code{alert_features.py}) turns the archive and the live NWS feed into the same county~$\times$~day
+  features, so alerts are model features, not only a map layer.
+\item \textbf{Live weather values from the training source} (planned, Milestone~4): the models are trained
+  on daily Open-Meteo values, whereas NWS alerts are categories. Live values will therefore come from the
+  \textbf{Open-Meteo forecast API} (observed part of the day plus the forecast for the rest of the day), polled
+  every 2~hours for the swing-state counties within the free limit of 10,000 calls per day. In the speed
+  layer accidents are \emph{events} (counted once per event ID), while weather values and alerts are
+  \emph{state} (each poll replaces the previous value and is never summed).
+\item \textbf{Web application:} \textbf{React} with a \textbf{FastAPI} back end replaces the Streamlit prototype
+  planned in PM1/PM2.
+\end{enumerate}

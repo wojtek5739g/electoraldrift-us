@@ -1,0 +1,56 @@
+\documentclass[12pt,a4paper]{article}
+
+
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=1.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage[table]{xcolor}
+\usepackage{titlesec}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
+\usepackage[colorlinks=true,linkcolor=sectionblue,urlcolor=sectionblue,citecolor=sectionblue]{hyperref}
+
+\definecolor{sectionblue}{RGB}{65,105,225}
+\definecolor{subsectiongreen}{RGB}{34,139,34}
+\titleformat{\section}{\color{sectionblue}\normalfont\Large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\color{subsectiongreen}\normalfont\large\bfseries}{\thesubsection}{1em}{}
+
+\setlist{itemsep=3pt,topsep=4pt}
+\renewcommand{\arraystretch}{1.3}
+\setlength{\arrayrulewidth}{0.4pt}
+\definecolor{tablehead}{RGB}{220,228,246}
+\newcommand{\thead}{\rowcolor{tablehead}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\graphicspath{{figures/}}
+
+% Draft marker: red text for parts that depend on decisions not yet taken.
+% Remove all \pending{...} before submission (search for "pending").
+\newcommand{\pending}[1]{{\color{red}\textbf{[TODO:} #1\textbf{]}}}
+
+\title{\Large\textbf{ElectoralDrift US}: Real-Time Electoral Nowcast\\
+{\large Big Data Analytics --- Project Milestone 3 Report}}
+\author{Maria Krawczyk, Wojciech Grunwald}
+\date{\today}
+
+\begin{document}
+\sloppy
+\maketitle
+
+\input{sections/01_updates}
+\input{sections/02_eda}
+\input{sections/03_architecture}
+\input{sections/04_preprocessing}
+\input{sections/05_analytics}
+\input{sections/06_planning}
+\input{sections/07_contributions}
+\input{sections/08_appendix}
+
+\end{document}

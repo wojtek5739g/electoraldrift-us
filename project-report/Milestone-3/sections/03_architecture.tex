@@ -1,0 +1,26 @@
+\section{System Architecture}
+\label{sec:arch}
+
+\pending{diagram: start from the TikZ figure of the Milestone~2 report
+(\code{project-report/Milestone-2/sections/05_architecture.tex}); mark implemented vs.\ planned.}
+
+The system follows the \textbf{Lambda architecture} of PM2. The batch and serving layers now run in the
+cloud; the speed layer is planned for Milestone~4.
+
+\begin{enumerate}
+\item \textbf{Infrastructure (Terraform, OVHcloud):} an application VM and a data VM in one private
+  network, and an Object Storage (S3) bucket for the lakehouse. The database port is open only on the
+  private network; SSH only from the administrators' addresses.
+\item \textbf{Batch layer (data VM):} the acquisition scripts write Bronze files and Silver CSV tables; the
+  Silver files are uploaded to the bucket and converted into \textbf{Delta} tables by Spark
+  (\code{silver_to_delta.py}); Spark builds the \textbf{Gold} tables (\code{build_gold.py}); the model
+  scripts train Models~1 and~2 and compute the nowcast inputs.
+\item \textbf{Serving layer (application VM):} \code{load_serving.py} loads the nowcast tables into
+  \textbf{PostgreSQL + PostGIS} in one transaction; the \textbf{FastAPI} back end serves county results and
+  the nowcast (\code{/api/nowcast/\{state\}}) and recomputes it for every slider move; the \textbf{React}
+  front end draws the map and the sliders; \textbf{Caddy} provides HTTPS.
+\item \textbf{Speed layer (planned, Milestone~4):} producers poll NWS alerts and DriveNC events every 60~s and
+  Open-Meteo every 2~hours and publish to \textbf{Redpanda}; \textbf{Spark Structured Streaming} computes the
+  live features with the same code as the batch layer (\code{alert_features.py}, \code{road_features.py})
+  and writes them to PostgreSQL. \pending{confirm whether Redpanda or direct ingestion by Spark is used.}
+\end{enumerate}

@@ -1,0 +1,122 @@
+\section{Exploratory Data Analysis}
+\label{sec:eda}
+
+The analysis is reproduced by \code{src/analytics/eda.py} (figures and all quoted numbers in
+\code{reports/eda_summary.md}). The models predict election \emph{results}, so the analysis focuses on
+who votes and how county results change, not on the number of ballots.
+
+\subsection{Data Inventory}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{|P{4.4cm}|r|L|P{3.6cm}|}
+\hline
+\thead \textbf{Table} & \textbf{Rows} & \textbf{Period} & \textbf{Grain} \\
+\hline
+NC early votes (aggregated) & 70,970 & 2016, 2020, 2022, 2024 & county $\times$ day $\times$ party $\times$ ballot type \\
+\hline
+NC weather (Open-Meteo) & 18,800 & 4 windows of 47 days & county $\times$ day \\
+\hline
+NC accidents (US Accidents) & 14,100 & 3 windows of 47 days (2016--2022) & county $\times$ day \\
+\hline
+County returns (MEDSL) & 21,788 & 2000--2024 (7 elections) & county $\times$ year \\
+\hline
+Census ACS 5-year & 9,663 & 2016, 2020, 2024 releases & county $\times$ year \\
+\hline
+Unemployment (BLS LAUS) & 22,536 & 2000--2024 (election years) & county $\times$ year \\
+\hline
+\end{tabularx}
+\caption{Tables used in the analysis. No column has missing values; all 100 NC county names match a FIPS
+code; results cover 3,112--3,113 counties per election (Alaska excluded).}
+\end{table}
+
+\subsection{Who Votes When in North Carolina}
+
+Early voting is used because it is the only data that show \emph{when} votes were cast, which is needed to
+relate votes to the weather of the same day. In-person early voting starts 19 days before election day in
+all four elections and ends on the Saturday before it (Figure~\ref{fig:eda-daily}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{fig01_nc_daily_ballots.png}
+\caption{Daily in-person early ballots in North Carolina.}
+\label{fig:eda-daily}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig09_nc_daily_composition.png}
+\caption{Registration party of in-person early voters on each day of the official one-stop period
+(shaded columns: Sundays; other parties, below 1\%, not shown).}
+\label{fig:eda-composition}
+\end{figure}
+
+The party composition of the voters changes from day to day (Figure~\ref{fig:eda-composition}). On
+Sundays the share of registered Democrats is 5--10 percentage points higher and the share of registered
+Republicans 6--10 points lower than on other days, in all four elections (probably church-organised
+``Souls to the Polls'' voting). The Democratic share also falls during the period (in 2020 from 48\% to
+about 30\%), and unaffiliated voters, a growing group in every election, become more frequent towards the
+end. If a rainy day happened to be a Sunday, a model without calendar information would credit the rain
+with the Democratic lean of Sundays. The day of the week and the day of the voting period are therefore
+\textbf{control variables}: used in training, kept fixed when the models are applied.
+
+\subsection{Weather and Road Accidents}
+
+Weather is skewed: 78\% of county-days are dry (below 1~mm), 8.1\% have 10~mm or more, and gusts of 60~km/h
+or more occur on 2.6--7.1\% of county-days, mostly during hurricanes (Matthew 2016, Helene 2024). Accidents are
+sparse: 90\% of county-days have none, and there are no historical accident data for 2024.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig04_composition_vs_weather.png}
+\caption{Shares of registered Democrats and Republicans among the in-person voters of a county-day,
+relative to the expected level after removing county and day effects (means with 95\% confidence
+intervals; county-days with at least 50 in-person ballots; accidents 2016--2022 only).}
+\label{fig:eda-effects}
+\end{figure}
+
+Figure~\ref{fig:eda-effects} compares the party composition on rainy, windy and high-accident days with
+the level expected for the same county and the same day of the campaign. All differences are below 0.5
+percentage points, and almost all confidence intervals include zero; heavy rain (78 county-days) is too
+rare for a conclusion. The number of ballots reacts slightly more (about $-4\%$ on days with 20~mm or more),
+but equally for all parties. \textbf{Weather and accidents are therefore expected to have at most a small
+effect on the result}, and the models are compared with a calendar-only baseline.
+
+\subsection{County Presidential Results}
+
+The previous result explains almost all of a county result: the 2020 and 2024 county margins correlate
+at 0.995. Model~1 therefore predicts the \emph{change} (swing). The national direction of the swing differs
+between elections (Figure~\ref{fig:eda-swing}); from 2020 to 2024, 89\% of counties moved towards the
+Republicans (median $-3.1$~pp), strongest along the Mexican border and in Florida
+(Figure~\ref{fig:eda-map}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\textwidth]{fig06_county_swing.png}
+\caption{Distribution of county swings in the two-party D--R margin by election cycle (values beyond
+$\pm$30 points shown at $\pm$30).}
+\label{fig:eda-swing}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{fig07_swing_map.png}
+\caption{County swing 2020--2024 (one dot per county centroid; red = towards the Republicans).}
+\label{fig:eda-map}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\textwidth]{fig08_feature_correlations.png}
+\caption{Spearman correlations of county features with the county swing in three election cycles (ACS
+release published before each election; 2016 release for 2012--2016).}
+\label{fig:eda-corr}
+\end{figure}
+
+The same county features act differently in each election (Figure~\ref{fig:eda-corr}). Education is the
+most stable signal, but its link to a Democratic swing weakens from $+0.62$ (2016--2020) to $+0.23$
+(2020--2024); population size and public transit lose their link in 2020--2024, when large urban counties
+also moved towards the Republicans; unemployment turns into a Republican swing ($-0.28$). A county's
+previous swing is only weakly related to its next one (correlation 0.43). A model trained on earlier
+elections can therefore capture only part of the next swing.

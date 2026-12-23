@@ -1,0 +1,63 @@
+\appendix
+\section{Feature Dictionary}
+\label{app:features}
+
+\begin{table}[H]
+\centering
+\scriptsize
+\begin{tabularx}{\textwidth}{|P{5.4cm}|P{1.6cm}|L|}
+\hline
+\thead \textbf{Column} & \textbf{Role} & \textbf{Definition} \\
+\hline
+\code{n_ballots} (\code{n_in_person}, \code{n_mail}) & target & accepted ballots of the day (early rows) or of election day \\
+\hline
+\code{party}, \code{ballot_kind}, \code{is_election_day} & key & registration party (DEM, REP, UNA, OTHER); early or election-day row \\
+\hline
+\code{days_to_election}, \code{day_of_week}, \code{is_weekend} & calendar & position in the voting period \\
+\hline
+\code{one_stop_open}, \code{days_since_one_stop_start}, \code{is_last_one_stop_day} & calendar & in-person voting schedule \\
+\hline
+\code{is_midterm} & calendar & 1 for 2022 \\
+\hline
+\code{precipitation_sum}, \code{rain_sum}, \code{snowfall_sum}, \code{temperature_2m_max/min}, \code{wind_gusts_10m_max} & weather & daily Open-Meteo values at the county centroid \\
+\hline
+\code{heavy_rain}, \code{strong_gusts} & weather & precipitation $\geq$ 10 mm; gusts $\geq$ 50 km/h \\
+\hline
+\code{n_warnings}, \code{n_watches}, \code{n_advisories}, \code{max_significance}, \code{flood_alert}, \code{wind_alert}, \code{tropical_alert}, \code{storm_alert}, \code{fog_alert} & alerts & NWS alerts in effect during voting hours (IEM archive / live feed) \\
+\hline
+\code{accidents}, \code{accidents_severe}, \code{accidents_rel}, \code{has_accident_data} & accidents & daily counts (all / severity 3--4), relative feature, availability flag \\
+\hline
+\code{log_pop}, \code{median_age}, \code{pct_bachelor_plus} & context & county structure (ACS release before the election) \\
+\hline
+\end{tabularx}
+\caption{Model~2 Gold table (\code{model2_nc_daily}).}
+\end{table}
+
+\begin{table}[H]
+\centering
+\scriptsize
+\begin{tabularx}{\textwidth}{|P{5.4cm}|P{1.6cm}|L|}
+\hline
+\thead \textbf{Column} & \textbf{Role} & \textbf{Definition} \\
+\hline
+\code{swing} & target & change in the two-party margin $(D-R)/(D+R)$ vs.\ the previous election \\
+\hline
+\code{turnout_change} & target & log change in total presidential votes vs.\ the previous election \\
+\hline
+\code{margin} & evaluation & actual margin (to score counties, states and electoral votes) \\
+\hline
+\code{margin_lag1}, \code{margin_lag2}, \code{swing_lag1} & history & margins 4 and 8 years earlier, previous swing \\
+\hline
+\code{log_votes_lag1} & history & log total votes in the previous election \\
+\hline
+\code{log_pop}, \code{median_age}, \code{log_income}, \code{pct_bachelor_plus}, \code{pct_transit}, \code{unemp_rate_acs} & structure & ACS 5-year (release before the election) \\
+\hline
+\code{pct_hispanic}, \code{pct_black}, \code{pct_white_nonhisp}, \code{log_density} & structure & ethnic composition (ACS) and population density \\
+\hline
+\code{unemp_rate_aug}, \code{unemp_change_12m} & economy & BLS LAUS August rate, change vs.\ August of the previous year \\
+\hline
+\code{state_po} & group & state, for aggregation to states and electoral votes \\
+\hline
+\end{tabularx}
+\caption{Model~1 Gold tables (\code{model1_county}; \code{model1_nowcast} has the same features without targets).}
+\end{table}

@@ -1,0 +1,333 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=1.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xltabular}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage[table]{xcolor}
+\usepackage{titlesec}
+\usepackage{float}
+\usepackage{fvextra}
+\PassOptionsToPackage{obeyspaces,spaces}{url}
+\usepackage{url}
+\usepackage[colorlinks=true,linkcolor=sectionblue,urlcolor=sectionblue,citecolor=sectionblue]{hyperref}
+
+\definecolor{sectionblue}{RGB}{65,105,225}
+\definecolor{subsectiongreen}{RGB}{34,139,34}
+\definecolor{passgreen}{RGB}{0,128,0}
+\titleformat{\section}{\color{sectionblue}\normalfont\Large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\color{subsectiongreen}\normalfont\large\bfseries}{\thesubsection}{1em}{}
+
+\setlist{itemsep=3pt,topsep=4pt}
+\renewcommand{\arraystretch}{1.3}
+\setlength{\arrayrulewidth}{0.4pt}
+\definecolor{tablehead}{RGB}{220,228,246}
+\newcommand{\thead}{\rowcolor{tablehead}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\DeclareUrlCommand\code{\urlstyle{tt}}
+\newcommand{\pass}{\textcolor{passgreen}{\textbf{PASS}}}
+\DeclareUrlCommand\logl{\urlstyle{tt}}
+\makeatletter\g@addto@macro\UrlBreaks{\do\_\do\-\do\:\do\,\do\=\do\(\do\)\do\[\do\]}\makeatother
+\Urlmuskip=0mu plus 1mu
+
+\newcommand{\tablehead}{\hline
+\thead \textbf{ID} & \textbf{Test objective} & \textbf{Test steps} & \textbf{Expected result} & \textbf{Actual result} \\
+\hline}
+
+\title{\Large\textbf{ElectoralDrift US}: Real-Time Electoral Nowcast\\
+{\large Big Data Analytics --- Project Milestone 3 Test Documentation}}
+\author{Maria Krawczyk, Wojciech Grunwald}
+\date{\today}
+
+\begin{document}
+\sloppy
+\maketitle
+
+\section*{Overview}
+
+All tests are automated with Python \textbf{unittest} and stored in the repository
+(\href{https://github.com/wojtek5739g/electoraldrift-us}{github.com/wojtek5739g/electoraldrift-us}, branch
+\code{milestone3-cloudification}).
+
+\begin{enumerate}
+\item \textbf{Functional tests of the analytical module} (\code{tests/test_analytics.py}, A1--A13) run offline on
+  small synthetic data with a known answer: Model~1, Model~2, the nowcast and the serving API.
+\item \textbf{Functional tests of updated features} (U1--U3): the new NC voter-history module and the Gold layer
+  on Spark.
+\item \textbf{Quality tests} (Q1--Q4) check the real Gold tables and the nowcast built on the data VM.
+\item \textbf{Model evaluation} (Section~\ref{sec:eval}) compares the models in several scenarios.
+\end{enumerate}
+
+Actual results of the functional tests come from the run of 21 December 2026
+(\code{reports/test_results_m3_20261221.txt}, command
+\code{python -m unittest tests.test_acquisition tests.test_alert_features tests.test_analytics -v}):
+\textbf{all 16 new tests passed} (A1--A13, U1--U3). The same run is also a regression check: all 10 Milestone~2
+tests and the 6 alert-feature tests still pass (32/32), so the Milestone~3 changes did not break earlier modules. Quality results come from the Gold build on the data VM (\code{reports/gold_summary.md},
+\code{reports/nowcast_nc.md}).
+
+\section{Functional Tests: Analytical Module}
+
+{\scriptsize
+\begin{xltabular}{\textwidth}{|P{0.7cm}|P{3.1cm}|L|P{3.9cm}|P{4.1cm}|}
+\tablehead
+\endfirsthead
+\tablehead
+\endhead
+\textbf{A1} & \textbf{Model 1: relative swing.} The target is the county swing minus the vote-weighted national swing.
+& 1.~Write a synthetic \code{model1_county.csv} (40 counties $\times$ 2016, 2020, 2024). 2.~Run \code{model1_county_swing.load}.
+& For every year the vote-weighted mean of \code{rel_swing} is 0 and \code{nat_swing} equals the vote-weighted mean swing.
+& \pass. All three years: weighted mean $0$ (to $10^{-12}$). \\
+\hline
+\textbf{A2} & \textbf{Model 1: centring and weighted error.}
+& 1.~Centre predictions $[0.02, 0.06]$ with weights $[1, 3]$. 2.~Compute the weighted MAE of $[0.01, 0.03]$.
+& Weighted mean after centring 0; weighted MAE $=100\cdot(0.01\cdot1+0.03\cdot3)/4 = 2.5$~pp.
+& \pass. \\
+\hline
+\textbf{A3} & \textbf{Model 1: states and electoral votes.} Evaluation aggregates counties to states and counts the swing-state votes.
+& 1.~Four counties in Pennsylvania and California. 2.~Evaluate a perfect prediction. 3.~Shift both Pennsylvania counties by +20~pp.
+& Perfect: 100\% counties, 2/2 states, 19 electoral votes, MAE 0. Shifted: 1/2 states, 0 electoral votes.
+& \pass. \\
+\hline
+\textbf{A4} & \textbf{Model 2: Poisson deviance.}
+& Compute the deviance for $y=[0,3,10]$ with a perfect and a wrong prediction, and for $y=0$.
+& 0 for the perfect prediction, $>0$ otherwise, finite for zero counts.
+& \pass. \\
+\hline
+\textbf{A5} & \textbf{Model 2: calibrated metrics.} Predictions are rescaled to the actual statewide total.
+& Predictions equal to twice the actual counts on two counties and two days; run \code{metrics}.
+& Raw statewide total error $+100\%$; calibrated MAE 0; calibrated county MAPE 0.
+& \pass. \\
+\hline
+\textbf{A6} & \textbf{Model 2: no target leakage.} The county $\times$ party scale uses the training elections only.
+& 1.~Training ballots $[10, 30]$, test ballots 1,000. 2.~Run \code{add_scale}; repeat with test ballots 999,999.
+& Test scale $=\log(20+0.1)$ in both runs.
+& \pass. Scale unchanged by the test target. \\
+\hline
+\textbf{A7} & \textbf{Model 2: effect recovery.} The Poisson GLM recovers a planted rain effect.
+& 1.~Simulate 40 counties $\times$ 2 elections $\times$ 15 days $\times$ 4 parties with $\log$-effect $-0.10$ per 10~mm of
+  rain and day effects. 2.~Run \code{early_effects}.
+& Negative and significant rain effect, within $\pm0.015$ of $-0.10$; no effect for wind (interval covers 1).
+& \pass. Log: \logl{planted coef -0.100, estimated -0.0921} (IRR 95\% interval 0.908--0.916). See finding~2 below. \\
+\hline
+\textbf{A8} & \textbf{Nowcast: calibration.} At the base election day's weather the nowcast reproduces Model~1.
+& Three synthetic NC counties (Model~1 margins, ballots per party, Model~2 effects); run \code{nowcast} without changes.
+& County margins equal the Model~1 margins ($\pm0.01$~pp); election-day multiplier 1.
+& \pass. \\
+\hline
+\textbf{A9} & \textbf{Nowcast: national swing.}
+& Run the nowcast with \code{swing_pp} $=0$ and $=+2$.
+& Every county margin moves by $+2$~pp ($\pm0.02$).
+& \pass. \\
+\hline
+\textbf{A10} & \textbf{Nowcast: weather acts through election-day voters.}
+& Run the nowcast with $+25$~mm of rain in every county.
+& Election-day ballots $\times\exp(2.5\cdot\text{coef})$; early ballots unchanged; in the county with Republican-leaning
+  election-day voters the margin moves towards the Democrats; the point estimate lies inside its interval.
+& \pass. \\
+\hline
+\textbf{A11} & \textbf{Nowcast: ecological regression} (registration group $\rightarrow$ candidate).
+& 1.~100 counties with known support $(0.90, 0.08, 0.50)$ for DEM, REP, UNA. 2.~Run \code{fit_support}.
+  3.~Repeat with impossible data (100\% Democratic counties).
+& Support recovered ($\pm0.001$); with impossible data all values stay within the bounds $[0.03, 0.97]$.
+& \pass. \\
+\hline
+\textbf{A12} & \textbf{Batch = serving.} The web-app nowcast (\code{nowcast_service.py}, PostgreSQL inputs) equals the
+  batch version (\code{nowcast.py}).
+& Same synthetic inputs in both shapes; scenario: swing $+1.5$, rain $+10$~mm, gusts $-5$~km/h, $+3$~°C, flood alert,
+  accidents $+1$.
+& County and state margins equal ($\pm0.01$~pp).
+& \pass. \\
+\hline
+\textbf{A13} & \textbf{Serving API} (\code{GET /api/nowcast/NC}).
+& FastAPI test client with the serving inputs replaced by the synthetic ones: 1.~valid scenario; 2.~rain 500~mm;
+  3.~unknown alert; 4.~state PA; 5.~database unavailable.
+& 1.~HTTP 200 with every county; 2.--3.~HTTP 422; 4.~HTTP 404; 5.~HTTP 503 and \code{/api/health} reports the nowcast as not ok.
+& \pass. \\
+\hline
+\end{xltabular}
+}
+
+\section{Functional Tests: Updated Features}
+
+{\scriptsize
+\begin{xltabular}{\textwidth}{|P{0.7cm}|P{3.1cm}|L|P{3.9cm}|P{4.1cm}|}
+\tablehead
+\endfirsthead
+\tablehead
+\endhead
+\textbf{U1} & \textbf{NC voter history} (new): election-day votes without personal data.
+& 1.~ZIP with 6 voter rows: election day in-person (DEM, LIB), curbside (REP), early voting, provisional, a primary.
+  2.~Run \code{batch_nc_voter_history.run} with \code{chunksize=2}.
+& Election-day table: DEM 1, REP 1, OTHER 1 (LIB merged), only 2024; primary dropped; no \code{ncid} column in Silver.
+& \pass. Log: \logl{Election-day voters per election: {2024: 3}}. \\
+\hline
+\textbf{U2} & \textbf{Gold on Spark: MEDSL rules.}
+& Spark DataFrame with TOTAL and mode rows, an empty mode, Oglala Lakota (46113) and Alaska; run \code{build_gold.returns}.
+& TOTAL preferred, modes summed where no TOTAL (empty mode included), 46113 $\rightarrow$ 46102, Alaska excluded.
+& \pass. Margins $-0.2$, $+0.2$, $+0.4$ as expected. \\
+\hline
+\textbf{U3} & \textbf{Gold on Spark: no look-ahead.} Each election gets the ACS release published before it.
+& ACS releases 2014, 2018, 2022 for one county and 2018 only for a Connecticut county; run \code{attach_acs} with the Model~1 mapping.
+& 2016 $\rightarrow$ 2014, 2020 $\rightarrow$ 2018, 2024 $\rightarrow$ 2022 (not 2024); Connecticut falls back to its latest release.
+& \pass. \\
+\hline
+\end{xltabular}
+}
+
+\section{Quality Tests: Gold Tables and Nowcast (real data)}
+
+{\scriptsize
+\begin{xltabular}{\textwidth}{|P{0.7cm}|P{3.1cm}|L|P{3.9cm}|P{4.1cm}|}
+\tablehead
+\endfirsthead
+\tablehead
+\endhead
+\textbf{Q1} & \textbf{Model~2 Gold table.}
+& \code{build_gold.py} on the data VM: count rows, duplicated keys (election, county, date, party, ballot kind) and NaN.
+& 4 elections $\times$ 100 counties $\times$ 47 days $\times$ 4 parties $= 75{,}200$ early rows; $3\times400$ election-day rows;
+  no duplicates; accident features missing only for 2024.
+& \pass. 76,400 rows, 0 duplicates, 0 NaN; accidents missing in 19,200 rows (2024). \\
+\hline
+\textbf{Q2} & \textbf{Ballots preserved.} The Gold table keeps all ballots of the Silver layer.
+& Sum ballots per election and kind in Gold; compare with the accepted ballots in the 47-day windows and the voter history.
+& Early: 3,131,512 / 4,505,436 / 2,182,057 / 4,520,768; election day: 887,650 / 1,567,411 / 1,160,637.
+& \pass. All totals equal. \\
+\hline
+\textbf{Q3} & \textbf{Model~1 Gold and nowcast tables.}
+& Count rows, duplicated (county, year) keys and missing values.
+& One row per county and election; $\leq 26$ missing values per feature (Connecticut, land area).
+& \pass. 9,338 and 3,112 rows, 0 duplicates; at most 26 / 8 missing values per feature. \\
+\hline
+\textbf{Q4} & \textbf{Nowcast on real data.} At the base election day's weather, North Carolina reproduces Model~1.
+& Run \code{nowcast.py} on the Gold tables without scenario changes.
+& Largest county difference to Model~1 below 0.01~pp.
+& \pass. Log: \logl{largest difference 0.000 pp}; NC margin $+1.92$~pp (R). \\
+\hline
+\end{xltabular}
+}
+
+\paragraph{Findings from the tests.}
+\begin{enumerate}
+\item \code{model1_county_swing.py} imports CatBoost, which is missing from \code{requirements.txt}; a clean
+  installation cannot run Model~1. Fixed: \code{catboost} (and \code{scipy}, used by the nowcast) added to \code{requirements.txt}; test-only packages listed in \code{requirements-test.txt}.
+\item The early-day Poisson GLM uses the county $\times$ party mean of the target as offset; the mean includes the rainy
+  days, so weather effects are slightly attenuated towards zero (A7: $-0.092$ instead of $-0.100$) and the clustered
+  interval is narrow. The reported weather effects are therefore, if anything, conservative.
+\end{enumerate}
+
+\section{Evaluation of the Models in Different Scenarios}
+\label{sec:eval}
+
+\subsection{Model 1: County Baseline (test election 2024)}
+
+Training on 2020, scale chosen on the validation election (2016 $\rightarrow$ 2020); the model is chosen on validation
+(Ridge regression). Weighted MAE = county errors weighted by votes. Margins in the $D-R$ convention.
+
+{\scriptsize
+\begin{xltabular}{\textwidth}{|L|P{2.6cm}|r|r|r|r|r|}
+\hline
+\thead \textbf{Model} & \textbf{National swing} & \textbf{W.\ MAE rel.\ swing} & \textbf{MAE margin} & \textbf{Counties} & \textbf{States} & \textbf{Swing-state EV} \\
+\hline
+Uniform swing (baseline) & known & 3.38 pp & 2.87 pp & 98.3\% & 50/50 & 93 \\
+Ridge regression (chosen) & known & 3.23 pp & 2.94 pp & 98.4\% & 50/50 & 93 \\
+LightGBM & known & 3.20 pp & 2.87 pp & 98.3\% & 50/50 & 93 \\
+Random forest & known & 3.18 pp & 2.91 pp & 98.3\% & 50/50 & 93 \\
+CatBoost & known & 3.19 pp & 2.87 pp & 98.4\% & 50/50 & 93 \\
+\hline
+Uniform swing (baseline) & 0 & 3.38 pp & 3.74 pp & 97.2\% & 44/50 & 16 \\
+Ridge regression (chosen) & 0 & 3.23 pp & 3.37 pp & 97.5\% & 44/50 & 16 \\
+\hline
+LightGBM trained 2016+2020 (sensitivity) & known & 3.46 pp & 3.10 pp & 98.3\% & 50/50 & 93 \\
+LightGBM without race/density (ablation) & known & 3.16 pp & 3.07 pp & 98.6\% & 50/50 & 93 \\
+\hline
+\end{xltabular}
+}
+
+\begin{enumerate}
+\item All four learners beat uniform swing slightly on the vote-weighted error (3.18--3.23 vs.\ 3.38~pp); the
+  correlation of predicted and actual relative swing is 0.43--0.46.
+\item The national swing dominates the state results: with it, every model calls 50/50 states and all 93 swing-state
+  electoral votes; without it (scenario ``national swing $=0$'') every model misses the 2024 shift to the Republicans
+  (44/50 states, 16 electoral votes). The application therefore exposes the national swing as a slider.
+\item Training on two elections (2016+2020) is worse than on the most recent one (3.46~pp), because the 2016 pattern of
+  county swings differs from 2024.
+\item Turnout model: MAE 7.73\% vs.\ 8.10\% for a uniform change (5\% lower).
+\end{enumerate}
+
+\subsection{Model 2: Early Voting in North Carolina (leave-one-election-out)}
+
+Calibrated Poisson deviance (predictions scaled to the actual statewide total) and the change against the calendar-only
+model on the same rows; 2022 is the only midterm election.
+
+{\scriptsize
+\begin{xltabular}{\textwidth}{|L|r|r|r|r|r|}
+\hline
+\thead \textbf{Variant} & \textbf{2016} & \textbf{2020} & \textbf{2022 (midterm)} & \textbf{2024} & \textbf{Mean gain vs.\ calendar} \\
+\hline
+A: calendar & 69.5 & 107.9 & 21.6 & 52.4 & -- \\
+B: + weather & 62.1 (+10.7\%) & 108.5 ($-0.6$\%) & 26.0 ($-20.4$\%) & 42.0 (+19.8\%) & +2.4\% \\
+D: + NWS alerts & 61.5 (+11.5\%) & 108.9 ($-0.9$\%) & 26.5 ($-22.7$\%) & 41.2 (+21.4\%) & +2.3\% \\
+C: + accidents (2016--2022) & 76.2 & 132.3 & 34.2 & -- & +0.2\% \\
+\hline
+\end{xltabular}
+}
+
+\begin{enumerate}
+\item Weather improves the prediction in two of three presidential elections (2016, 2024) but not in 2020 (COVID, mail
+  surge) and clearly not in the 2022 midterm; NWS alerts add nothing beyond weather (+0.2\%); accidents add nothing.
+\item The calendar and the county size explain most of the daily ballots (feature importance 85\%; all weather features 1.4\%).
+\end{enumerate}
+
+\paragraph{Effect sizes (Poisson GLM, change in ballots, 95\% interval).}
+{\scriptsize
+\begin{xltabular}{\textwidth}{|L|r|r|r|}
+\hline
+\thead \textbf{Scenario} & \textbf{+10 mm rain} & \textbf{+10 km/h gusts} & \textbf{+10 °C} \\
+\hline
+Early days, all voters (2016--2024) & $-2.7\%$ [$-6.3$, $+1.0$] & $+1.8\%$ [$+0.6$, $+3.0$] & $+3.3\%$ [$+1.1$, $+5.5$] \\
+Early days, registered Democrats & $-2.1\%$ [$-5.5$, $+1.5$] & $+2.1\%$ [$+0.3$, $+3.9$] & $+4.5\%$ [$+1.9$, $+7.2$] \\
+Early days, registered Republicans & $-4.0\%$ [$-7.8$, $-0.1$] & $+1.8\%$ [$+0.8$, $+2.8$] & $+1.8\%$ [$-0.4$, $+4.0$] \\
+Early days, unaffiliated & $-3.6\%$ [$-7.1$, $+0.1$] & $+1.9\%$ [$+0.8$, $+3.0$] & $+2.6\%$ [$+0.8$, $+4.4$] \\
+Election day (2020--2024) & $-19.2\%$ [$-35.0$, $+0.4$] & $+1.4\%$ [$-1.7$, $+4.7$] & $-12.0\%$ [$-26.9$, $+5.8$] \\
+Election day, without Helene counties 2024 & $-69.4\%$ [$-88.6$, $-17.6$] & $+2.4\%$ [$-2.0$, $+7.0$] & $-9.6\%$ [$-35.2$, $+26.2$] \\
+\hline
+\end{xltabular}
+}
+
+The election-day estimates rest on three election days only and change strongly when the Helene counties are removed, so
+the nowcast uses the early-day effects (with NWS alerts) for election-day voters.
+
+\subsection{Nowcast Scenarios for North Carolina}
+
+Margin in the application's convention: $R-D$, positive = Republican lead. Baseline = Model~1 for 2024 with national swing 0
+(certified 2024 result: $+3.26$~pp).
+
+{\scriptsize
+\begin{xltabular}{\textwidth}{|L|r|r|r|}
+\hline
+\thead \textbf{Scenario} & \textbf{NC margin} & \textbf{95\% range} & \textbf{Change} \\
+\hline
+Baseline (base election-day weather) & $+1.92$ & [$+1.92$, $+1.92$] & $0.00$ \\
+$+10$~mm rain everywhere & $+1.90$ & [$+1.87$, $+1.93$] & $-0.02$ \\
+$+25$~mm rain everywhere & $+1.87$ & [$+1.80$, $+1.95$] & $-0.05$ \\
+$+20$~km/h gusts everywhere & $+1.95$ & [$+1.93$, $+1.97$] & $+0.03$ \\
+$-10$~°C everywhere & $+1.89$ & [$+1.87$, $+1.91$] & $-0.03$ \\
+NWS warning in every county & $+1.94$ & [$+1.89$, $+1.99$] & $+0.02$ \\
+Flood alert in every county & $+1.93$ & [$+1.89$, $+1.97$] & $+0.01$ \\
+$+1$ relative accident level (what-if) & $+1.92$ & [$+1.91$, $+1.93$] & $0.00$ \\
+National swing $+2$~pp (R) & $+3.92$ & [$+3.92$, $+3.92$] & $+2.00$ \\
+National swing $-2$~pp (D) & $-0.08$ & [$-0.08$, $-0.08$] & $-2.00$ \\
+\hline
+\end{xltabular}
+}
+
+Weather, alerts and accidents move the North Carolina margin by at most 0.05 percentage points, two orders of magnitude
+less than a 2-point national swing, which flips the state. This agrees with the exploratory analysis (party composition
+of voters does not change with the weather).
+
+\end{document}
