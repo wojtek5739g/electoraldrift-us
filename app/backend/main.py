@@ -16,6 +16,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
+import live_service
 import nowcast_service as ns
 
 ASSETS = Path(os.getenv("EDUS_ASSETS", Path(__file__).parent / "assets"))
@@ -116,6 +117,18 @@ def nowcast_info(state: str) -> dict:
         raise HTTPException(503, str(e)) from e
 
 
+@app.get("/api/live/{state}/road-events")
+def live_road_events(state: str,
+                     minutes: int = Query(5, ge=0, le=60, description="events that appeared in the last N minutes; "
+                                                                       "0 = all events active now")) -> dict:
+    """Live road events (DriveNC), updated every minute by the collector on the data VM."""
+    _nowcast_state(state)
+    try:
+        return live_service.road_events(minutes)
+    except ns.Unavailable as e:
+        raise HTTPException(503, str(e)) from e
+
+
 @app.get("/api/features")
 def features() -> list[dict]:
     """Feature flags shown in the UI. Only enabled ones are clickable."""
@@ -123,6 +136,7 @@ def features() -> list[dict]:
         {"id": "results_2024", "label": "2024 results by county", "enabled": True},
         {"id": "nowcast", "label": "Nowcast: the election held today (Model 1 + Model 2)", "enabled": True},
         {"id": "scenario_sliders", "label": "Scenario sliders (swing, weather, NWS alerts, accidents)", "enabled": True},
+        {"id": "road_events", "label": "Live road events (DriveNC)", "enabled": True},
         {"id": "live_feeds", "label": "Live weather forecast and NWS alerts (streaming)", "enabled": False},
         {"id": "nws_alerts", "label": "NWS weather alerts overlay", "enabled": False},
         {"id": "faa_status", "label": "FAA airport status overlay", "enabled": False},

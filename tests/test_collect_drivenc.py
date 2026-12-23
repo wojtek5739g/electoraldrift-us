@@ -4,7 +4,7 @@ import json
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -79,6 +79,60 @@ class CollectDriveNC(unittest.TestCase):
         with open(out, encoding="utf-8") as f:
             day = next(r for r in csv.DictReader(f) if r["date"] == "2026-12-24")
         self.assertEqual((day["accidents"], day["accidents_severe"]), ("2", "1"))
+
+
+try:
+    import mongomock
+    import pymongo  # noqa: F401
+except ImportError:
+    mongomock = None
+
+
+@unittest.skipUnless(mongomock, "mongomock not installed")
+class LiveView(unittest.TestCase):
+    """Collector -> MongoDB -> API: which events the map shows."""
+
+    def setUp(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app" / "backend"))
+        import live_service
+        self.api = live_service
+        self.db = mongomock.MongoClient().electoraldrift
+        self.store = cd.LiveStore(self.db)
+        for p in (patch.object(live_service.ns, "_db", lambda: self.db), patch.object(live_service.ns, "DATABASE_URL", "x"),
+                  patch.object(live_service, "CACHE_S", 0)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.now = datetime.now(timezone.utc).replace(microsecond=0)
+
+    def save(self, ids, minutes_ago):
+        t = self.now - timedelta(minutes=minutes_ago)
+        self.store.save([drivenc.to_record({**event(i), "Latitude": 35.8, "Longitude": -78.6,
+                                            "StartDate": int((self.now - timedelta(hours=9)).timestamp())}, "", {}) for i in ids], t)
+
+    def ids(self, minutes):
+        return sorted(e["id"] for e in self.api.road_events(minutes)["events"])
+
+    def test_new_events_disappear_after_five_minutes(self):
+        self.save([1, 2], 9)                 # first poll ever: old events, not "new"
+        self.save([1, 2, 3], 7)
+        self.save([1, 3, 4], 3)
+        self.save([1, 3, 4, 5], 0)
+        self.assertEqual(self.ids(5), [4, 5])
+        self.assertEqual(self.ids(0), [1, 3, 4, 5])       # 2 has ended
+
+    def test_events_found_after_a_pause_are_not_new(self):
+        self.save([1], 60)
+        self.save([1, 2], 0)
+        self.assertEqual(self.ids(5), [])
+
+    def test_kinds_and_missing_coordinates(self):
+        doc = cd.LiveStore.document
+        base = {"Latitude": "35.8", "Longitude": "-78.6"}
+        self.assertEqual(doc({**base, "EventSubType": "Crash", "IsFullClosure": True})["kind"], "accident")
+        self.assertEqual(doc({**base, "EventType": "roadwork", "IsFullClosure": True})["kind"], "closure")
+        self.assertEqual(doc({**base, "EventType": "roadwork"})["kind"], "other")
+        self.assertIsNone(doc({"Latitude": None, "Longitude": None}))
+        self.assertIsNone(doc({"Latitude": 0, "Longitude": 0}))
 
 
 if __name__ == "__main__":

@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import DeckGL from "@deck.gl/react";
 import { FlyToInterpolator, WebMercatorViewport } from "@deck.gl/core";
-import { GeoJsonLayer } from "@deck.gl/layers";
+import { GeoJsonLayer, ScatterplotLayer } from "@deck.gl/layers";
 import { Map } from "react-map-gl/maplibre";
 import Movers from "./Movers.jsx";
 import CountySearch from "./CountySearch.jsx";
 import Scenarios from "./Scenarios.jsx";
 import { DEFAULT_SCENARIO, useNowcast } from "./useNowcast.js";
+import RoadEvents, { EventTip, KINDS } from "./RoadEvents.jsx";
+import { useRoadEvents } from "./useRoadEvents.js";
 
 const BASEMAP = "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json";
 const NC_VIEW = { longitude: -79.4, latitude: 35.25, zoom: 6.4, pitch: 0, bearing: 0 };
@@ -64,6 +66,12 @@ export default function App() {
   const [scenario, setScenario] = useState(DEFAULT_SCENARIO);
   const now = useNowcast(live, scenario);
   const point = live ? now.result : null;
+  const [eventsOn, setEventsOn] = useState(false);
+  const [eventView, setEventView] = useState("new");
+  const roads = useRoadEvents(eventsOn, eventView);
+  const [eventHover, setEventHover] = useState(null);
+  // Follow the event while it fades; the tooltip closes when the event disappears.
+  const hoveredEvent = eventHover && roads.events.find((e) => e.id === eventHover.id);
   const [selectedFips, setSelectedFips] = useState(null);
   const [viewState, setViewState] = useState(NC_VIEW);
   const mapRef = useRef(null);
@@ -142,6 +150,29 @@ export default function App() {
       transitionDuration: 900, transitionInterpolator: new FlyToInterpolator(),
     });
   };
+
+  const flyToEvent = (e) => setViewState({
+    longitude: e.lon, latitude: e.lat, zoom: 10, pitch: 0, bearing: 0,
+    transitionDuration: 900, transitionInterpolator: new FlyToInterpolator(),
+  });
+
+  // Live road events, above the counties. New ones start large and fade until their time is up.
+  const eventLayer = eventsOn && roads.events.length > 0 && new ScatterplotLayer({
+    id: "road-events",
+    data: roads.events,
+    pickable: true,
+    stroked: true,
+    radiusUnits: "pixels",
+    lineWidthUnits: "pixels",
+    getPosition: (e) => [e.lon, e.lat],
+    getRadius: (e) => (eventView === "new" ? 6 + 6 * e.left : e.kind === "accident" ? 6 : 4),
+    getFillColor: (e) => [...KINDS[e.kind].color, eventView === "new" ? Math.round(90 + 165 * e.left) : 220],
+    getLineColor: [255, 255, 255, 255],
+    getLineWidth: 1.5,
+    updateTriggers: { getRadius: [eventView, roads.now], getFillColor: [eventView, roads.now] },
+    onHover: (info) => setEventHover(info.object ? { id: info.object.id, x: info.x, y: info.y } : null),
+    onClick: (info) => { if (info.object) flyToEvent(info.object); return true; },
+  });
 
   const layers = useMemo(() => shown ? [
     new GeoJsonLayer({
@@ -228,6 +259,8 @@ export default function App() {
 
         <section>
           <h2>Overlays</h2>
+          <RoadEvents on={eventsOn} setOn={(v) => { setEventsOn(v); setEventHover(null); }} view={eventView}
+            setView={(v) => { setEventView(v); setEventHover(null); }} live={roads} onPick={flyToEvent} />
           {OVERLAYS.map((o) => (
             <label key={o.id} className="row disabled">
               <input type="checkbox" disabled /> <Soon>{o.label}</Soon>
@@ -285,7 +318,7 @@ export default function App() {
         <DeckGL
           initialViewState={viewState}
           controller
-          layers={layers}
+          layers={eventLayer ? [...layers, eventLayer] : layers}
           getCursor={({ isDragging }) => (isDragging ? "grabbing" : "var(--cursor-hand)")}
         >
           <Map mapStyle={BASEMAP} />
@@ -328,7 +361,8 @@ export default function App() {
           )}
         </div>
         {live && <Movers current={point} previous={base2024} names={countyNames} label="nowcast vs certified 2024" />}
-        {hp && (
+        {hoveredEvent && <EventTip x={eventHover.x} y={eventHover.y} e={hoveredEvent} view={eventView} />}
+        {hp && !hoveredEvent && (
           <div className="tip" style={{ left: hover.x + 12, top: hover.y + 12 }}>
             <strong>{hp.name} County</strong>
             <div>{live ? "Predicted margin" : "Margin"}: {marginText(hp.margin_pp)}</div>
