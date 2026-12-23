@@ -6,8 +6,8 @@ of Milestone~4 is the \textbf{speed layer} designed in Section~\ref{sec:speed}:
 \begin{enumerate}
 \item \textbf{Speed layer:}
   \begin{enumerate}
-  \item Redpanda on the data VM, and the producers for NWS alerts and DriveNC events (now writing to files)
-    changed to publish to it;
+  \item Redpanda on the data VM, and the producers for NWS alerts and DriveNC events changed to publish to it
+    (DriveNC events now go directly to files and MongoDB);
   \item a new producer for the Open-Meteo forecast of the 100 counties;
   \item the Spark Structured Streaming job: live conditions per county, nowcast, archive of raw messages;
   \item live conditions in MongoDB, the FastAPI back end and the application, with a ``Prediction at'' bar and
@@ -15,8 +15,8 @@ of Milestone~4 is the \textbf{speed layer} designed in Section~\ref{sec:speed}:
   \item the four acceptance tests of Section~\ref{sec:speed}.
   \end{enumerate}
 \item \textbf{Live road accidents:} the accident feature compares today's accidents in a county with its own usual
-  daily number, which needs at least 28 days of collected DriveNC data. The producer should therefore start
-  first; until then accidents remain a what-if slider.
+  daily number, which needs at least 28 days of DriveNC data. The collection has been running since 23~December
+  2026; until there is enough data, accidents remain a what-if slider.
 \item \textbf{GDELT:} a daily media-tone signal for North Carolina, processed with Spark, and a test whether it improves
   the models.
 \item \textbf{Completion:} end-to-end tests of the whole system, final test documentation and report.

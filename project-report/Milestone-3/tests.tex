@@ -57,7 +57,7 @@ All tests are automated with Python \textbf{unittest} and stored in the reposito
 \begin{enumerate}
 \item \textbf{Functional tests of the analytical module} (\code{tests/test_analytics.py}, A1--A13; \code{tests/test_model2_pooling.py}, A14) run offline on
   small synthetic data with a known answer: Model~1, Model~2, the nowcast and the serving API.
-\item \textbf{Functional tests of updated features} (U1--U4): the new NC voter-history module, the Silver and the Gold layer
+\item \textbf{Functional tests of updated features} (U1--U5): the new NC voter-history module, the live road events, and the Silver and the Gold layer
   on Spark.
 \item \textbf{Quality tests} (Q1--Q5) check the real Silver and Gold tables and the nowcast built on the data VM.
 \item \textbf{Model evaluation} (Section~\ref{sec:eval}) compares the models in several scenarios.
@@ -188,6 +188,13 @@ tests and the 6 alert-feature tests still pass (32/32), so the Milestone~3 chang
   2.~Run the pandas modules and \code{bronze_to_silver.py}. 3.~Compare the five tables. 4.~Change one table and compare again.
 & All tables identical (counts exact, ratios $\pm10^{-6}$); the changed table is reported as different; no unpacked file is left.
 & \pass{} (23 December 2026, 4 test methods). Real data: see Q5. \\
+\hline
+\textbf{U5} & \textbf{Live road events} (\code{tests/test_collect_drivenc.py}): collection, archive and map view.
+& 1.~Simulated DriveNC answers with new, changed and failed polls. 2.~Uploads with an unavailable bucket. 3.~Events 9, 7, 3 and
+  0~minutes old in an in-memory MongoDB; request the last 5~minutes and all active events.
+& 1.~Only new and changed events stored, failed polls recorded as gaps. 2.~Upload repeated later. 3.~Only events of the last 5~minutes;
+  ended events not active; events found after a pause not shown as new.
+& \pass{} (23 December 2026, 8 test methods). Live: 465 active events on the map. \\
 \hline
 \end{xltabular}
 }
