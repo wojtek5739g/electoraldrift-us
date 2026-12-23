@@ -4,3 +4,21 @@
 Redpanda, Spark Structured Streaming, live features in MongoDB; Section~\ref{sec:speed}); live accident feature after 28 days of
 DriveNC collection; other swing states and the 270-to-Win bar (if not in Milestone~3); final model evaluation;
 end-to-end tests; test documentation for all milestones.}
+
+\subsection{Possible Extension: Model 3 for the National Swing}
+
+The national swing is the largest unknown of the nowcast: with the known swing Model~1 calls 50 of 50 states in
+2024, with a swing of zero only 44 (Table~\ref{tab:model1}). In Milestone~3 it is set by the user with a slider.
+If time allows, Milestone~4 may add a third model that estimates it:
+
+\begin{enumerate}
+\item \textbf{Inputs:} national polls as the main signal, with presidential approval and economic indicators.
+  News or social media sentiment (e.g.\ GDELT) would be tested only as an addition to the polls.
+\item \textbf{Method:} a simple, strongly regularised model (e.g.\ a poll average combined with a Bayesian
+  regression), because the presidential elections of 2000--2024 give only six national swings to learn from.
+\item \textbf{Use in the application:} the estimate would be the starting value of the national swing slider,
+  shown with its uncertainty range and updated when new polls appear; the user could still change it.
+\item \textbf{Evaluation:} each past election predicted from data available before it, compared with a swing of
+  zero and with a plain poll average. Sentiment would be kept only if it lowers the error.
+\end{enumerate}
+This extension is optional: the nowcast works without it.
