@@ -1,8 +1,9 @@
 \section{Updates to the PM2 Report}
+\label{sec:updates}
 
-The goal of \textbf{ElectoralDrift US} is unchanged: a county-level nowcast of the US presidential vote
-with an \textbf{interactive choropleth map}, a \textbf{270-to-Win Electoral College bar} and
-\textbf{``What-If'' sliders}. Milestone~3 delivers the analytical module (exploratory analysis, the Gold
+The goal of \textbf{ElectoralDrift US} is a county-level nowcast of the US presidential vote with an
+\textbf{interactive choropleth map} and \textbf{``What-If'' sliders}. The scope is now one state, North
+Carolina, so the \textbf{270-to-Win Electoral College bar} of PM2 is no longer planned (see below). Milestone~3 delivers the analytical module (exploratory analysis, the Gold
 layer, Models~1 and~2 and the nowcast) and moves the batch and serving layers to the cloud. All changes
 below are implemented in the project repository (branch \code{milestone3-cloudification}) unless marked
 as planned.
@@ -13,9 +14,12 @@ as planned.
 \item \textbf{``The election held today'' in North Carolina:} the nowcast treats every day as election day.
   Early and mail ballots are fixed as cast in 2024; election-day ballots react to the weather and NWS
   alerts of the day through the Model~2 effects; registration groups are converted into votes for the
-  candidates and calibrated to the Model~1 county baseline (Section~\ref{sec:analytics}). In Milestone~3 the
-  nowcast and the application cover North Carolina, the only state with daily voting data.
-  \pending{extension to the other six swing states and the 270-to-Win bar: Milestone~3 or~4?}
+  candidates and calibrated to the Model~1 county baseline (Section~\ref{sec:analytics}).
+\item \textbf{One state only:} the nowcast and the application cover North Carolina, and no other states are
+  planned for now. North Carolina publishes who voted on which day, by county and registration party; Model~2 and
+  the nowcast are built on these files, and every further state would need its own sources and cleaning
+  rules. A bar with the electoral votes of one state would say nothing, so it is dropped as well. Model~1
+  is still trained and evaluated on all US counties.
 \item \textbf{Election-day votes added:} the NC absentee files contain only early and mail ballots. Election-day
   votes per county and registration party now come from the \textbf{NC voter history} file (2020, 2022,
   2024), so the weather effect on election day can be estimated and the nowcast can act on election-day
@@ -23,8 +27,9 @@ as planned.
 \item \textbf{Road accidents:} the live accident feature needs 28 days of DriveNC history (it is relative
   to the county's own baseline). In Milestone~3 accidents are a what-if slider only; the analysis also
   shows no measurable effect of accidents (Section~\ref{sec:eda}).
-\item \textbf{Disinformation} (moved from Milestone~2): \pending{decide: (a) GDELT daily NC feature in
-  Model~2, or (b) moved to Milestone~4 / dropped with justification (no county-level history).}
+\item \textbf{Disinformation and media tone:} \textbf{GDELT} is moved to Milestone~4. It gives a signal per day for
+  the whole state, not per county, so it does not fit the county-level Model~2 directly. The other two sources
+  of PM2, LIAR and Bluesky, are dropped.
 \end{enumerate}
 
 \subsection{Technical Assumptions}

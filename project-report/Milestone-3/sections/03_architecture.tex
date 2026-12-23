@@ -1,27 +1,89 @@
 \section{System Architecture}
 \label{sec:arch}
 
-\pending{diagram: start from the TikZ figure of the Milestone~2 report
-(\code{project-report/Milestone-2/sections/05_architecture.tex}); mark implemented vs.\ planned.}
-
 The system follows the \textbf{Lambda architecture} of PM2. The batch and serving layers now run in the
-cloud; the speed layer is planned for Milestone~4.
+cloud; the speed layer is planned for Milestone~4. Figure~\ref{fig:arch} shows the components and the data
+flows.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw=black!70, rounded corners=2pt, fill=white, text width=2.9cm, align=flush center,
+              font=\scriptsize, inner sep=3pt, minimum height=1.35cm},
+  done/.style={box, draw=green!50!black, line width=0.9pt},
+  plan/.style={box, dashed},
+  flow/.style={-{Stealth[length=2.2mm]}, thick, black!65},
+  pflow/.style={flow, dashed},
+  lbl/.style={font=\tiny, fill=white, inner sep=1pt, align=center},
+  layer/.style={draw=none, rounded corners=6pt, inner sep=7pt}
+]
+% ---------------- speed layer (data VM)
+\node[done] (live) at (0,5.6) {\textbf{Live APIs}\\NWS alerts, DriveNC road events (60 s)};
+\node[plan] (wx) at (0,3.9) {\textbf{Open-Meteo forecast}\\every 30 min};
+\node[done] (prod) at (3.8,5.6) {\textbf{Python producers}\\\code{stream_*.py}\\(now: write to files)};
+\node[plan] (rp) at (7.6,5.6) {\textbf{Redpanda}\\(Kafka API)\\3 topics};
+\node[plan] (sss) at (11.4,5.6) {\textbf{Spark Structured}\\\textbf{Streaming}\\60 s micro-batches, live conditions, nowcast};
+% ---------------- shared feature code
+\node[done, minimum height=0.9cm] (feat) at (11.4,2.3) {\textbf{Shared features}\\\code{road_features.py}\\\code{alert_features.py}};
+% ---------------- batch layer (data VM)
+\node[done] (bsrc) at (0,-0.3) {\textbf{Batch sources}\\MEDSL, NC absentee, NC voter history, Open-Meteo, IEM alerts, US Accidents, ACS, BLS};
+\node[plan, minimum height=0.8cm] (gdelt) at (0,-2.1) {\textbf{GDELT}\\media tone};
+\node[done] (bing) at (3.8,-0.3) {\textbf{Python batch jobs}\\\code{batch_*.py}\\download, retries, small sources};
+\node[done] (lake) at (7.6,-0.3) {\textbf{Lakehouse}\\Object Storage (S3), Delta Lake\\Bronze $\rightarrow$ Silver $\rightarrow$ Gold};
+\node[done] (sb) at (11.4,-0.3) {\textbf{Spark batch}\\\code{bronze_to_silver.py}\\\code{silver_to_delta.py}\\\code{build_gold.py}};
+\node[done, minimum height=0.8cm] (ml) at (11.4,-2.3) {\textbf{Model training}\\Models 1 and 2, nowcast inputs};
+% ---------------- serving layer (application VM)
+\node[done] (mg) at (15.8,5.6) {\textbf{MongoDB}\\baselines, ballots, effects (live conditions: planned)};
+\node[done] (api) at (15.8,3.1) {\textbf{FastAPI}\\results, nowcast for each slider move};
+\node[done] (ui) at (15.8,0.6) {\textbf{Web application}\\React + deck.gl: map, sliders; Caddy (HTTPS)};
+% ---------------- layer backgrounds
+\begin{scope}[on background layer]
+\node[layer, fill=orange!10, fit=(live)(wx)(sss), label={[font=\scriptsize\bfseries, anchor=south west]north west:SPEED LAYER (data VM; planned for Milestone 4)}] {};
+\node[layer, fill=blue!7, fit=(bsrc)(gdelt)(sb)(ml), label={[font=\scriptsize\bfseries, anchor=north west]south west:BATCH LAYER (data VM and Object Storage)}] {};
+\node[layer, fill=purple!8, fit=(mg)(ui), label={[font=\scriptsize\bfseries, anchor=south]north:SERVING LAYER (application VM)}] {};
+\end{scope}
+% ---------------- flows
+\draw[flow] (live) -- node[lbl, above=2pt]{1} (prod);
+\draw[pflow] (wx.east) -- (prod.south west);
+\draw[pflow] (prod) -- node[lbl, above=2pt]{2} (rp);
+\draw[pflow] (rp) -- node[lbl, above=2pt]{3} (sss);
+\draw[pflow] (sss) -- node[lbl, above=2pt]{4} (mg);
+\draw[pflow] (rp) -- node[lbl, left=2pt]{5 archive} (lake);
+\draw[flow] (bsrc) -- node[lbl, above=2pt]{6} (bing);
+\draw[pflow] (gdelt.east) -- (bing.south west);
+\draw[flow] (bing) -- node[lbl, above=2pt]{7} (lake);
+\draw[flow, {Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}] (lake) -- node[lbl, above=2pt]{8} (sb);
+\draw[flow] (sb) -- node[lbl, right=2pt]{9} (ml);
+\draw[flow] (ml.east) -- ++(0.55,0) |- node[lbl, pos=0.25, right=1pt]{10} ($(mg.west)+(0,-0.4)$);
+\draw[pflow] (feat) -- (sss);
+\draw[flow] (feat) -- (sb);
+\draw[flow] (mg) -- node[lbl, right=2pt]{11} (api);
+\draw[flow, {Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}] (api) -- node[lbl, right=2pt]{12} (ui);
+\end{tikzpicture}}
+\caption{Lambda architecture of ElectoralDrift US. Green solid border: implemented; dashed border and dashed arrows:
+planned for Milestone~4. Main changes since PM2: Spark builds the Silver and Gold tables, MongoDB
+replaces PostgreSQL, and all parts run on two virtual machines in the cloud.}
+\label{fig:arch}
+\end{figure}
+
+The components of the figure, with the numbers of their data flows:
 
 \begin{enumerate}
 \item \textbf{Infrastructure (Terraform, OVHcloud):} an application VM and a data VM in one private
   network, and an Object Storage (S3) bucket for the lakehouse. The database port is open only on the
   private network; SSH only from the administrators' addresses.
-\item \textbf{Batch layer (data VM):} the acquisition scripts write Bronze files. Spark cleans the three
+\item \textbf{Batch layer (data VM, flows 6--10):} the acquisition scripts write Bronze files. Spark cleans the three
   large sources directly from Bronze into Silver \textbf{Delta} tables (\code{bronze_to_silver.py}); the small
   sources are cleaned by the scripts and converted into Delta tables (\code{silver_to_delta.py}); Spark builds the \textbf{Gold} tables (\code{build_gold.py}); the model
   scripts train Models~1 and~2 and compute the nowcast inputs.
-\item \textbf{Serving layer (application VM):} \code{load_serving.py} writes the nowcast inputs to
+\item \textbf{Serving layer (application VM, flows 10--12):} \code{load_serving.py} writes the nowcast inputs to
   \textbf{MongoDB} as a new version (one document per county) and then switches a pointer document to it;
   this single-document update is atomic, so the application never reads a half-loaded state. The
   \textbf{FastAPI} back end serves county results and the nowcast (\code{/api/nowcast/{state}}) and
   recomputes it for every slider move; the \textbf{React} front end draws the map and the sliders;
   \textbf{Caddy} provides HTTPS.
-\item \textbf{Speed layer (planned, Milestone~4):} producers, \textbf{Redpanda} and \textbf{Spark Structured
+\item \textbf{Speed layer (planned, Milestone~4, flows 1--5):} producers, \textbf{Redpanda} and \textbf{Spark Structured
   Streaming} turn live weather, alerts and road events into the current conditions of each county. The
   approach is documented in Section~\ref{sec:speed}.
 \end{enumerate}
